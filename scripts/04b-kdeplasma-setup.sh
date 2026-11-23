@@ -425,7 +425,7 @@ section "Config" "Hiding useless .desktop files"
 log "Hiding useless .desktop files"
 run_hide_desktop_file
 as_user shorin link
-as_user miyu fish-init 
+as_user litemiyu shellhook install --shell fish --replace
 # ------------------------------------------------------------------------------
 # Cleanup
 # ------------------------------------------------------------------------------

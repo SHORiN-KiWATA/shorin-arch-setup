@@ -66,17 +66,18 @@ clean 系统清理
 quicksave 快速存档
 
 【Ai助手】
-【Miyu】
-https://github.com/SHORiN-KiWATA/Miyu
-Miyu是我做的AI助手，已集成进终端，终端打字直接无缝对话。运行 miyu 命令可以进入交互模式；运行 miyu config 可以进行配置，支持自定义提示词和模型。如果有查找文件、安装软件、系统异常、查询系统信息之类的需求直接询问这个Ai助手，例如："我的快捷键配置文件在哪里？""我要怎么安装软件" "帮我安装opencode" "我的steam没法用输入法"等，其他问题的当然也可以。
+【LiteMiyu】
+https://github.com/miyu-agent/litemiyu
+LiteMiyu是我做的AI助手，已集成进终端，终端打字直接无缝对话。运行 litemiyu 命令可以进入全屏的交互界面；运行 litemiyu config 可以进行配置，支持自定义提示词和模型。如果有查找文件、安装软件、系统异常、查询系统信息之类的需求直接询问这个Ai助手，例如："我的快捷键配置文件在哪里？""我要怎么安装软件" "帮我安装opencode" "我的steam没法用输入法"等，其他问题的当然也可以。
+LiteMiyu不自带模型，第一次使用要先配置一家供应商：在终端里随便打一句话，照提示按 Enter 就会进入配置引导；也可以直接运行 litemiyu。
 想移除的话运行下面的命令
 ```
 # 先移除和终端的集成
-miyu remove-shell-hook
+litemiyu shellhook uninstall --shell fish
 
 # 然后删除包
 
-yay -Rns miyu
+yay -Rns litemiyu-bin
 ```
 【opencode】
 这是另一个AI助手，准确地说是 Coding Agent，用来进行高度复杂任务，默认打开按键是Mod+alt+O (大写字母O)，或者终端运行 opencode 命令。想卸载的话可以运行 `yay -Rns opencode`。
