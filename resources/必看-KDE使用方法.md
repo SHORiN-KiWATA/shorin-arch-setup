@@ -6,6 +6,7 @@
 - KDE 用户文档: <https://userbase.kde.org/Welcome_to_KDE_UserBase>
 - ShorinArch: <https://shorin.xyz/wiki>
 - Shorin 一键配置脚本: <https://shorin.xyz/wiki/archsetup>
+- Shorin的Arch交流Q群：130515298
 
 ## AI 助手
 
@@ -13,14 +14,12 @@
 
 <https://github.com/miyu-agent/litemiyu>
 
-LiteMiyu 是我做的 AI 助手，已集成进终端，终端打字直接无缝对话。
+LiteMiyu 是我做的 AI 助手，已集成进终端，终端打字直接无缝对话。LiteMiyu 不自带模型，第一次使用要先配置一家供应商，推荐使用 [Deepseek 的 API服务](https://platform.deepseek.com/usage)，如果想要白嫖 AI 额度可以看[这篇文章](https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/%E6%B4%BB%E7%94%A8AI.md#%E5%93%AA%E9%87%8C%E6%9C%89%E4%BE%BF%E5%AE%9C%E5%A5%BD%E7%94%A8%E7%9A%84-ai)  。
 
 - 运行 `litemiyu` 进入全屏的 TUI
 - 运行 `litemiyu config` 进行自定义配置，支持自定义提示词、供应商、模型
 
 如果有查找文件、安装软件、系统异常、查询系统信息之类的需求，可以直接询问这个 AI 助手，例如「我的快捷键配置文件在哪里？」「我要怎么安装软件」「帮我安装 steam」「我的 steam 没法用输入法」，其他问题当然也可以。
-
-LiteMiyu 不自带模型，第一次使用要先配置一家供应商：在终端里随便打一句话，照提示按 Enter 就会进入配置引导；也可以直接运行 `litemiyu`。
 
 #### 卸载
 
@@ -82,9 +81,9 @@ yay -Rns litemiyu-bin
 ## 输入法
 
 - `Meta+空格` 或者 `Ctrl+空格` 切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
-- 切换为中文后输入时按下 `F4` 可以打开菜单。如果出现卡 A 的情况可以试试按右 `Shift` 解决。
+- 切换为中文后输入时按下 `F4` 可以打开菜单。如果出现卡英文的情况可以试试按右 `Shift` 解决。
 - 使用 `fcitx5-configtool` 命令可以对输入法进行细节配置。
-- 如果输入法出现异常，看这个页面：<https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/wiki/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95>，通常能解决问题，如果无法解决可以在交流群询问。
+- 如果输入法出现异常，[看这个页面](https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/wiki/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95)，通常能解决问题，如果无法解决可以在交流群询问。
 
 ## 外观配置
 
