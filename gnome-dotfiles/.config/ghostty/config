@@ -5,7 +5,8 @@ command = /usr/bin/fish
 #设置透明度
 background-opacity=0.88
 #设置字体
-font-family= "JetBrains Maple Mono" 
+font-family = "GoogleSansCode Nerd Font"
+font-family = "Maple Mono NF CN"
 font-size = 15
 #取消关闭时的确认
 # confirm-close-surface = false

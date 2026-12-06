@@ -58,7 +58,7 @@ trap cleanup_sudo EXIT INT TERM
 section "Step 1" "Install base pkgs"
 log "Installing GNOME and base tools..."
 
-GNOME_BASE_PKGS="gnome-desktop gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-jetbrains-mono-nerd litemiyu-bin"
+GNOME_BASE_PKGS="gnome-desktop gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd litemiyu-bin"
 echo "$GNOME_BASE_PKGS" >> "$VERIFY_LIST"
 
 if exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $GNOME_BASE_PKGS; then
@@ -213,7 +213,7 @@ EOF
 section "Step 5" "Install Extensions"
 log "Installing Extensions CLI..."
 
-EXT_CLI_PKGS="gnome-extensions-cli ttf-jetbrains-maple-mono-nf-xx-xx rime-wanxiang-gram-zh-hans"
+EXT_CLI_PKGS="gnome-extensions-cli ttf-googlesanscode-nerd ttf-maplemono-nf-cn rime-wanxiang-gram-zh-hans"
 echo "$EXT_CLI_PKGS" >> "$VERIFY_LIST"
 sudo -u $TARGET_USER yay -S --noconfirm --needed --answerdiff=None --answerclean=None $EXT_CLI_PKGS
 

@@ -10,7 +10,7 @@ source "$SCRIPT_DIR/00-utils.sh"
 
 # --- [CONFIGURATION] ---
 # LazyVim 硬性依赖列表 (Moved from niri-setup)
-LAZYVIM_DEPS=("neovim" "ripgrep" "fd" "ttf-jetbrains-mono-nerd" "git")
+LAZYVIM_DEPS=("neovim" "ripgrep" "fd" "ttf-googlesanscode-nerd" "git")
 
 check_root
 

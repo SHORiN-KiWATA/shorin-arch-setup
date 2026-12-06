@@ -13,7 +13,7 @@ yazi				         # TUI file manager
 ark                                      # Archiving Tool (Zip, Tar, 7z GUI)
 kate                                     # Advanced Text Editor for KDE
 plasma-login-manager                     # new DM for KDE Plasma
-ttf-jetbrains-mono-nerd                  # JetBrains Mono Font (Nerd Font Patched)
+ttf-googlesanscode-nerd                  # Google Sans Code Font (Nerd Font Patched)
 
 # --- KDE Visual Effects (AUR) ---
 #AUR:kwin-effect-rounded-corners-git      # Force rounded corners on all windows (Shader based)
@@ -21,5 +21,5 @@ kwin-effects-geometry-change              # KWin animation for window resizing/g
 shorin-contrib-git                        # shorin utils
 rime-wanxiang-gram-zh-hans                # ime model
 shorin-proton-wrapper-git                 # shorin's proton wrapper 
-ttf-jetbrains-maple-mono-nf-xx-xx         # Maple Mono NF font
+ttf-maplemono-nf-cn                       # Maple Mono NF CN font (中文等宽)
 litemiyu-bin				  # Ai agent

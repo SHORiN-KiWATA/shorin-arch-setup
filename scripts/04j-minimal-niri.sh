@@ -85,7 +85,7 @@ exe as_user "$AUR_HELPER" -S --noconfirm --needed "${NIRI_PKGS[@]}"
 
 # --- 5. Terminal ---
 section "Minimal Niri" "Terminal"
-TERMINAL_PKGS=(fish foot ttf-jetbrains-maple-mono-nf-xx-xx starship eza zoxide imagemagick jq bat)
+TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat)
 echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}"
 

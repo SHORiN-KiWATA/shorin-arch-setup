@@ -76,7 +76,7 @@ exe as_user "$AUR_HELPER" -S --noconfirm --needed "${LABWC_PKGS[@]}"
 
 # --- 5. Terminal ---
 section "Minimal Labwc" "Terminal"
-TERMINAL_PKGS=(fish foot ttf-jetbrains-maple-mono-nf-xx-xx starship eza zoxide imagemagick jq bat xdg-terminal-exec)
+TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat xdg-terminal-exec)
 echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}"
 
