@@ -94,14 +94,15 @@ if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
     log "Regenerating Pristine GRUB Config..."
     exe grub-mkconfig -o /boot/grub/grub.cfg
     
-    # Btrfs 不像 FAT 那样能被 GRUB 就地写入，必须先用 grub-editenv 写一次，
+    # Btrfs 不像 FAT 那样能被 GRUB 就地写入，必须先写一次 grubenv，
     # 让 grubenv 里预留出环境块（env_block），savedefault 才能真正落盘。
+    # grub-set-default 0 顺带把默认项设为菜单第一项，和 GRUB_DEFAULT=saved 配套。
     # 若 /boot/grub 不在 Btrfs 上（例如 ESP 挂在 /boot），GRUB 本就能直接写，无需处理。
     GRUB_DIR_FSTYPE=$(findmnt -n -o FSTYPE -T /boot/grub 2>/dev/null)
 
     if [ "$GRUB_DIR_FSTYPE" == "btrfs" ] && command -v grub-editenv >/dev/null 2>&1; then
         log "Initializing Btrfs GRUB environment block..."
-        exe grub-editenv - set ok=1
+        exe grub-set-default 0
         
         if grub-editenv - list 2>/dev/null | grep -q "^env_block="; then
             success "Environment block reserved. GRUB savedefault is functional."
