@@ -311,51 +311,44 @@ mapfile -t MODULES < <(printf "%s\n" "${ALL_MODULES[@]}" | sort -u)
 TOTAL_STEPS=${#MODULES[@]}
 CURRENT_STEP=0
 
-# --- Reflector Mirror Update (State Aware) ---
+# --- Mirrorlist (State Aware) ---
 section "Pre-Flight" "Mirrorlist Optimization"
+
+# MirrorZ (mirrors.cernet.edu.cn) redirects every request to a suitable China
+# mirror, so in mainland China this one line is enough and never needs refreshing
+# (mirror-update and sysup leave it alone). No fallbacks: if the chosen method
+# fails, the existing mirrorlist is kept.
+CERNET_SERVER='Server = https://mirrors.cernet.edu.cn/archlinux/$repo/os/$arch'
 
 if grep -q "^REFLECTOR_DONE$" "$STATE_FILE"; then
     echo -e "   ${H_GREEN}✔${NC} Mirrorlist previously optimized."
-    echo -e "   ${DIM}   Skipping Reflector steps (Resume Mode)...${NC}"
+    echo -e "   ${DIM}   Skipping mirror steps (Resume Mode)...${NC}"
 else
     CURRENT_TZ=$(readlink -f /etc/localtime)
     REFLECTOR_ARGS="--protocol https -a 12 -f 10 --sort rate --save /etc/pacman.d/mirrorlist --verbose"
-    
-    REFLECTOR_SUCCESS=0
-    if [[ "$CURRENT_TZ" == *"Shanghai"* ]]; then
+
+    MIRROR_DONE=0
+    if [[ "$CURRENT_TZ" =~ Asia/(Shanghai|Chongqing|Urumqi|Harbin)$ ]] || [ "$CN_MIRROR" == "1" ] || [ "$DEBUG" == "1" ]; then
         echo ""
-        echo -e "${H_YELLOW}╔══════════════════════════════════════════════════════════════════╗${NC}"
-        echo -e "${H_YELLOW}║  DETECTED TIMEZONE: Asia/Shanghai                                ║${NC}"
-        echo -e "${H_YELLOW}║  Refreshing mirrors in China can be slow.                        ║${NC}"
-        echo -e "${H_YELLOW}║  Do you want to force refresh mirrors with Reflector?            ║${NC}"
-        echo -e "${H_YELLOW}╚══════════════════════════════════════════════════════════════════╝${NC}"
-        echo ""
-        
-        read -t 60 -p "$(echo -e "   ${H_CYAN}Run Reflector?[y/N] (Default No in 60s): ${NC}")" choice
-        if [ $? -ne 0 ]; then echo ""; fi
-        choice=${choice:-N}
-        
-        if [[ "$choice" =~ ^[Yy]$ ]]; then
-            log "Checking Reflector..."
-            if exe pacman -S --noconfirm --needed reflector; then
-                log "Running Reflector for China..."
-                if exe reflector $REFLECTOR_ARGS -c China; then
-                    success "Mirrors updated."
-                    REFLECTOR_SUCCESS=1
+        log "Mainland China detected. Checking MirrorZ (mirrors.cernet.edu.cn)..."
+        if [[ "$(curl -fsSL --max-time 8 https://mirrors.cernet.edu.cn/archlinux/lastsync 2>/dev/null)" =~ ^[0-9]+$ ]]; then
+            echo -e "   ${H_CYAN}MirrorZ redirects to a suitable China mirror automatically and never needs updating.${NC}"
+            read -t 60 -p "$(echo -e "   ${H_CYAN}Use MirrorZ? [Y/n] (Default Yes in 60s): ${NC}")" choice
+            if [ $? -ne 0 ]; then echo ""; fi
+            choice=${choice:-Y}
+
+            if [[ ! "$choice" =~ ^[Nn]$ ]]; then
+                if printf '# MirrorZ (mirrors.cernet.edu.cn)\n%s\n' "$CERNET_SERVER" > /etc/pacman.d/mirrorlist; then
+                    success "Mirrorlist set to MirrorZ."
+                    MIRROR_DONE=1
                 else
-                    warn "China mirror refresh failed. Trying latest 30 global mirrors..."
-                    if exe reflector $REFLECTOR_ARGS --latest 30; then
-                        success "Mirrors updated."
-                        REFLECTOR_SUCCESS=1
-                    else
-                        warn "Reflector failed. Continuing with existing mirrors."
-                    fi
+                    warn "Could not write /etc/pacman.d/mirrorlist. Continuing with existing mirrors."
                 fi
             else
-                warn "Could not install Reflector. Continuing with existing mirrors."
+                log "Keeping existing mirrors."
             fi
         else
-            log "Skipping mirror refresh."
+            warn "Could not reach MirrorZ. Continuing with existing mirrors."
         fi
     else
         echo ""
@@ -363,36 +356,24 @@ else
         read -t 60 -p "$(echo -e "   ${H_CYAN}Run Reflector?[Y/n] (Default Yes in 60s): ${NC}")" choice
         if [ $? -ne 0 ]; then echo ""; fi
         choice=${choice:-Y}
-        
+
         if [[ ! "$choice" =~ ^[Nn]$ ]]; then
             log "Checking Reflector..."
             if exe pacman -S --noconfirm --needed reflector; then
                 log "Detecting location for optimization..."
-                COUNTRY_CODE=$(curl -s --max-time 2 https://ipinfo.io/country)
-                
-                if [ -n "$COUNTRY_CODE" ]; then
+                COUNTRY_CODE=$(curl -fsS --max-time 2 https://ipinfo.io/country 2>/dev/null | tr -d '[:space:]')
+
+                if [[ "$COUNTRY_CODE" =~ ^[A-Za-z]{2}$ ]]; then
                     info_kv "Country" "$COUNTRY_CODE" "(Auto-detected)"
                     log "Running Reflector for $COUNTRY_CODE..."
                     if exe reflector $REFLECTOR_ARGS -c "$COUNTRY_CODE"; then
                         success "Mirrors updated."
-                        REFLECTOR_SUCCESS=1
-                    else
-                        warn "Country specific refresh failed. Trying latest 30 global mirrors..."
-                        if exe reflector $REFLECTOR_ARGS --latest 30; then
-                            success "Mirrors updated."
-                            REFLECTOR_SUCCESS=1
-                        else
-                            warn "Reflector failed. Continuing with existing mirrors."
-                        fi
-                    fi
-                else
-                    warn "Could not detect country. Trying latest 30 global mirrors..."
-                    if exe reflector $REFLECTOR_ARGS --latest 30; then
-                        success "Mirrors updated."
-                        REFLECTOR_SUCCESS=1
+                        MIRROR_DONE=1
                     else
                         warn "Reflector failed. Continuing with existing mirrors."
                     fi
+                else
+                    warn "Could not detect country. Continuing with existing mirrors."
                 fi
             else
                 warn "Could not install Reflector. Continuing with existing mirrors."
@@ -401,8 +382,8 @@ else
             log "Skipping mirror refresh."
         fi
     fi
-    
-    if [ "$REFLECTOR_SUCCESS" -eq 1 ]; then
+
+    if [ "$MIRROR_DONE" -eq 1 ]; then
         echo "REFLECTOR_DONE" >> "$STATE_FILE"
     fi
 fi
