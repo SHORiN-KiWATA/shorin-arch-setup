@@ -137,10 +137,19 @@ else
         LOCAL_TZ=$(readlink -f /etc/localtime)
     fi
     
+    # Follow the Pre-Flight choice: if the main mirrorlist is MirrorZ
+    # (mirrors.cernet.edu.cn), archlinuxcn goes through MirrorZ as well.
+    MAIN_SERVERS=$(grep -E '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null || true)
+
     echo "" >> /etc/pacman.conf
     echo "[archlinuxcn]" >> /etc/pacman.conf
-    
-    if [[ "$LOCAL_TZ" == *"Asia/Shanghai"* ]]; then
+
+    if [[ -n "$MAIN_SERVERS" ]] && ! grep -qvF 'mirrors.cernet.edu.cn' <<<"$MAIN_SERVERS"; then
+        log "Main mirrorlist uses MirrorZ. Using MirrorZ for archlinuxcn too..."
+        cat <<EOT >> /etc/pacman.conf
+Server = https://mirrors.cernet.edu.cn/archlinuxcn/\$arch
+EOT
+    elif [[ "$LOCAL_TZ" == *"Asia/Shanghai"* ]]; then
         log "Timezone is Asia/Shanghai. Applying mainland mirrors..."
         cat <<EOT >> /etc/pacman.conf
 Server = https://mirrors.ustc.edu.cn/archlinuxcn/\$arch
@@ -158,7 +167,7 @@ Server = https://mirrors.hit.edu.cn/archlinuxcn/\$arch
 Server = https://repo.huaweicloud.com/archlinuxcn/\$arch
 EOT
     fi
-    success "Mirrors added based on timezone."
+    success "archlinuxcn mirrors added."
 fi
 
 log "Refreshing official archlinux-keyring first ..."
