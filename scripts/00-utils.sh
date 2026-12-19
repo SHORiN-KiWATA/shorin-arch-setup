@@ -259,6 +259,20 @@ exe_silent() {
 
 # 动态选择 Flathub 镜像源 (修复版：使用 echo -e 处理颜色变量)
 select_flathub_mirror() {
+    # 0. 跟随 Pre-Flight 的选择：主镜像源是 MirrorZ 时，Flathub 也用 MirrorZ，不弹菜单
+    #    (flatpak remote-modify 会写入 url-is-set=true，之后不会被 redirect-url 改回官方)
+    local main_servers
+    main_servers=$(grep -E '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null || true)
+    if [[ -n "$main_servers" ]] && ! grep -qvF 'mirrors.cernet.edu.cn' <<<"$main_servers"; then
+        log "Main mirrorlist uses MirrorZ. Setting Flathub mirror to MirrorZ (mirrors.cernet.edu.cn)..."
+        if exe flatpak remote-modify flathub --url="https://mirrors.cernet.edu.cn/flathub"; then
+            success "Mirror updated."
+        else
+            error "Failed to update mirror."
+        fi
+        return
+    fi
+
     # 1. 索引数组保证顺序
     local names=(
         "SJTU (Shanghai Jiao Tong)"
