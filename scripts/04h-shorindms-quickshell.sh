@@ -61,7 +61,7 @@ AUR_HELPER="paru"
 # ==============================================================================
 section "Shorin DMS" "Installing Pre-requisites"
 
-PRE_PKGS="quickshell-git vulkan-headers xdg-desktop-portal-gnome"
+PRE_PKGS="xdg-desktop-portal-gnome"
 
 log "Generating verify list for pre-requisites..."
 echo "$PRE_PKGS" | tr ' ' '\n' >> "$VERIFY_LIST"
