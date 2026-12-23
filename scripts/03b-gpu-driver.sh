@@ -28,15 +28,15 @@ grant_temp_sudo
 # ==============================================================================
 # 1. 安装你的专属硬件检测工具
 # ==============================================================================
-if command -v chwd >/dev/null 2>&1; then
-    log "chwd command already exists, skipping installation."
-else
-    log "Installing chwd-arch-git from AUR..."
-    if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git; then
-        warn "chwd could not be installed, so no hardware drivers were installed. To install them later, run: yay -S chwd-arch-git && sudo chwd -a"
-        exit 0
-    fi
+# 已经装了也要运行：旧版 chwd 不认识 --build-user。已经是最新版时，--needed 会跳过
+log "Installing or updating chwd-arch-git from the AUR..."
+if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git; then
+    warn "chwd could not be installed or updated, so the hardware drivers were not installed this time. To install them later, run: sudo pacman -Syu && yay -S chwd-arch-git && sudo chwd -a"
+    exit 0
 fi
+
+# 后面不再需要免密 sudo：chwd 由 root 运行，只在编译 AUR 包时换成目标用户
+rm -f "$SUDO_TEMP_FILE"
 
 # ==============================================================================
 # 2. 自动检测并安装驱动
@@ -48,13 +48,13 @@ HAD_DKMS=$(compgen -G "/usr/src/*/dkms.conf")
 log "Running Automated Hardware Detection and Driver Installation..."
 # -a 自动配置所有匹配的 PCI 设备，没有需要装的驱动时也返回 0。它碰到第一个失败的配置就停止，
 # 失败的可能是显卡，也可能是掌机、电源管理等配置，所以只警告，并列出没有装上的
-if exe chwd -a; then
+if exe chwd -a --build-user "$TARGET_USER"; then
     success "Hardware drivers installed via chwd."
 else
     # 每个设备的表格里，第一行就是 -a 要装的配置
     MISSING=$(comm -23 <(chwd --list | awk '/^╞/ { getline; print $2 }' | sort -u) \
         <(chwd --list-installed | awk '/^│/ { print $2 }' | sort -u) | xargs)
-    warn "These chwd hardware profiles were not installed: ${MISSING:-unknown}. To try again later, run: sudo chwd -a"
+    warn "These chwd hardware profiles were not installed: ${MISSING:-unknown}. To try again later, run: sudo pacman -Syu && sudo chwd -a"
 fi
 
 if [ -n "$HAD_DKMS" ] && command -v dkms >/dev/null && command -v mkinitcpio >/dev/null; then
