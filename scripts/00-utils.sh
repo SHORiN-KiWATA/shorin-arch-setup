@@ -441,6 +441,28 @@ install_desktop_pkgs() {
     fi
 }
 
+# 用法: install_optional_pkgs 包...
+# 给桌面脚本装没有也能用的软件：装不上只警告，不写进核对清单。先一起装，失败了再逐个装，这样一个包
+# 装不上不影响其他的。和用户已有的包冲突时不换掉，因为不值得为可选软件删用户的包。
+install_optional_pkgs() {
+    local missing pkg
+    local yay_install=(as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None)
+    mapfile -t missing < <(pacman -T "$@")
+    [ ${#missing[@]} -gt 0 ] || return 0
+
+    if ! exe "${yay_install[@]}" "${missing[@]}"; then
+        for pkg in "${missing[@]}"; do
+            pacman -T "$pkg" >/dev/null || exe "${yay_install[@]}" "$pkg"
+        done
+    fi
+
+    # 不看 yay 的返回值：它会跳过不存在的包名并返回 0
+    mapfile -t missing < <(pacman -T "${missing[@]}")
+    if [ ${#missing[@]} -gt 0 ]; then
+        warn "Could not install: ${missing[*]}. To install them later, run: yay -S ${missing[*]}"
+    fi
+}
+
 # 用法: disable_panel_services
 # 给 niri 桌面脚本用，在开头调用。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
 # 配置不会让它们停下，新桌面会同时出现两个面板。
