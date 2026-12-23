@@ -74,6 +74,8 @@ input {
     }
 }
 // 自动启动
+// 把上面设置的语言也告诉D-Bus和systemd，不然由它们启动的窗口（例如选择文件的窗口）还是系统的语言
+spawn-at-startup "dbus-update-activation-environment" "--systemd" "LANG" "LANGUAGE"
 spawn-at-startup "noctalia"
 // 询问管理员权限功能（身份验证）
 spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
