@@ -122,7 +122,7 @@ TOOLS_PKGS=(imv cliphist opencode wl-clipboard cliphist-tui-git shorin-contrib-g
 echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
 
-as_user shorin link
+as_user shorin link || exit 1
 
 # --- 8. Flatpak Overrides ---
 if command -v flatpak &>/dev/null; then

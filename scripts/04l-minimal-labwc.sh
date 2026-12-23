@@ -93,7 +93,7 @@ WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
 WALLPAPER_DIR="$HOME_DIR/Pictures/Wallpapers"
 if [ -d "$WALLPAPER_SOURCE_DIR" ]; then
     as_user mkdir -p "$WALLPAPER_DIR"
-    force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
+    force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/" || exit 1
     chown -R "$TARGET_USER:" "$WALLPAPER_DIR"
 fi
 
@@ -105,7 +105,7 @@ pacman -T linuxqq-wayland-fix >/dev/null || TOOLS_PKGS+=(linuxqq-wayland-fix-git
 echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
 
-as_user shorin link
+as_user shorin link || exit 1
 
 # --- 8. Flatpak Overrides ---
 if command -v flatpak &>/dev/null; then
