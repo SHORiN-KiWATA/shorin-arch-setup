@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ==============================================================================
-# 04-dms-setup.sh - DMS Desktop (Pre-install separated + Pre-Verify)
+# 04h-shorindms-quickshell.sh - DMS Desktop (Pre-install separated + Pre-Verify)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,7 +15,6 @@ else
 fi
 
 check_root
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 # --- Identify User & DM Check ---
@@ -33,64 +32,33 @@ check_dm_conflict
 log "DM Check result $SKIP_DM"
 # --- Temporary Sudo Privileges ---
 log "Granting temporary sudo privileges..."
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-
-cleanup_sudo() {
-    if [[ -f "$SUDO_TEMP_FILE" ]]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT INT TERM
+grant_temp_sudo
 
 critical_failure_handler() {
     local failed_reason="$1"
     trap - ERR
     echo -e "\n\033[0;31m[CRITICAL FAILURE] $failed_reason\033[0m\n"
-    # 这里省略了你原有的报错大框框，保持原有逻辑即可
     exit 1
 }
 trap 'critical_failure_handler "Script Error at Line $LINENO"' ERR
-
-AUR_HELPER="paru"
 
 # ==============================================================================
 # STEP 1: Pre-requisites Installation
 # ==============================================================================
 section "Shorin DMS" "Installing Pre-requisites"
 
-PRE_PKGS="xdg-desktop-portal-gnome"
-
-log "Generating verify list for pre-requisites..."
-echo "$PRE_PKGS" | tr ' ' '\n' >> "$VERIFY_LIST"
-
-log "Installing pre-requisites explicitly..."
-if ! as_user "$AUR_HELPER" -S --noconfirm --needed $PRE_PKGS; then
-    critical_failure_handler "Failed to install pre-requisites: $PRE_PKGS"
-fi
+# 要在主包之前单独安装：niri 依赖虚拟包 xdg-desktop-portal-impl，--noconfirm 会选
+# 按字母排第一个的提供者 xdg-desktop-portal-cosmic，多装一套用不上的 COSMIC 组件。
+install_desktop_pkgs xdg-desktop-portal-gnome
 
 # ==============================================================================
 # STEP 2: Core Meta Environment
 # ==============================================================================
 section "Shorin DMS" "Installing Core Environment"
-CORE_PKG="shorin-dux-niri-git"
+install_desktop_pkgs shorin-dux-niri-git
 
-log "Fetching dependency list from AUR for verification..."
-echo "$CORE_PKG" >> "$VERIFY_LIST"
-# 使用 -Si 查询远程信息，提前写入清单 (剥离版本号 <>=)
-if as_user "$AUR_HELPER" -Si "$CORE_PKG" &>/dev/null; then
-    as_user "$AUR_HELPER" -Si "$CORE_PKG" | grep "^Depends On" | cut -d':' -f2- | tr -s ' ' '\n' | sed -e 's/[<>=].*//g' -e '/^$/d' -e '/None/d' >> "$VERIFY_LIST"
-    log "Dependencies added to $VERIFY_LIST."
-else
-    warn "Could not fetch remote dependency info for $CORE_PKG. Skipping verify list append."
-fi
-
-log "Installing $CORE_PKG environment via AUR..."
-if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$CORE_PKG"; then
-    critical_failure_handler "Failed to install $CORE_PKG"
-fi
+# 教程和 fish 的 y 用到 yazi。放在 init 之前，init 会隐藏它的图标
+install_optional_pkgs yazi
 
 # ==============================================================================
 # STEP 3: Initialize Dotfiles & Environment
@@ -100,32 +68,36 @@ if ! exe as_user shorindms init; then
     critical_failure_handler "shorindms initialization failed. Aborting installer."
 fi
 
+# 放在 init 之后：init 失败时，以前的桌面还要用它的面板
+disable_panel_services
+
 # ==============================================================================
 # STEP 4: Static Resources
 # ==============================================================================
-section "Shorin DMS" "Wallpapers & Tutorials"
+section "Shorin DMS" "Wallpapers"
 
 log "Deploying wallpapers..."
 WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
 WALLPAPER_DIR="$HOME_DIR/Pictures/Wallpapers"
 if [ -d "$WALLPAPER_SOURCE_DIR" ]; then
-    as_user mkdir -p "$WALLPAPER_DIR"
-    force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
-    chown -R "$TARGET_USER:" "$WALLPAPER_DIR"
+    force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR"
 fi
 
 # ==============================================================================
-# Finalization & Auto-Login
+# Finalization & Display Manager
 # ==============================================================================
-section "Final" "Auto-Login & Cleanup"
+section "Final" "Display Manager"
 
+if [ "$SKIP_DM" = true ]; then
+    log "Display Manager setup skipped."
+else
+    log "Installing DMS greeter..."
+    install_desktop_pkgs dux-greeter-bin
 
-log "Cleaning up legacy TTY autologin configs..."
-
-if [[ "$SKIP_DM" == false ]]; then
-    as_user "$AUR_HELPER" -S --noconfirm --needed dux-greeter-bin
-    
-    DMS_PRIVESC=sudo as_user dms-greeter install --yes < /dev/null
+    # 必须指定 --compositor：装有多个合成器时，--yes 不会选择，而是直接报错退出
+    if ! DMS_PRIVESC=sudo exe as_user dms-greeter install --yes --compositor niri < /dev/null; then
+        critical_failure_handler "Failed to configure the DMS greeter."
+    fi
 fi
 
 success "Shorin DMS Niri Installation Complete!"

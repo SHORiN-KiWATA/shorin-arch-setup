@@ -8,19 +8,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARENT_DIR="$(dirname "$SCRIPT_DIR")"
 
 source "$SCRIPT_DIR/00-utils.sh"
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 check_root
 detect_target_user
 check_dm_conflict
 
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-
-cleanup_sudo() { rm -f "$SUDO_TEMP_FILE"; }
-trap cleanup_sudo EXIT INT TERM
+grant_temp_sudo
 
 critical_failure_handler() {
     local failed_reason="$1"
@@ -35,43 +29,20 @@ trap 'critical_failure_handler "Script Error at Line $LINENO"' ERR
 # ==============================================================================
 section "Step 1/3" "Install Environment & Dotfiles"
 
-AUR_HELPER="paru"
-CORE_PKG="shorin-niri-git"
-PRE_PKGS="xdg-desktop-portal-gnome"
+# 主包依赖的 niri-shorin-fork-git 和官方 niri 冲突，install_desktop_pkgs 会在同一次事务里换掉它
+install_desktop_pkgs shorin-niri-git
 
-log "Generating verify list for pre-requisites..."
-echo "$PRE_PKGS" | tr ' ' '\n' >> "$VERIFY_LIST"
+# 教程和 fish 的 y 用到 yazi。放在 init 之前，init 会隐藏它的图标
+install_optional_pkgs yazi
 
-log "Installing pre-requisites explicitly..."
-if ! as_user "$AUR_HELPER" -S --noconfirm --needed $PRE_PKGS; then
-    critical_failure_handler "Failed to install pre-requisites: $PRE_PKGS"
-fi
-
-
-
-# --- 在安装发生【之前】动态提取依赖写入 VERIFY_LIST ---
-log "Fetching dependency list from AUR for verification..."
-echo "$CORE_PKG" >> "$VERIFY_LIST"
-
-if as_user "$AUR_HELPER" -Si "$CORE_PKG" &>/dev/null; then
-    as_user "$AUR_HELPER" -Si "$CORE_PKG" | grep "^Depends On" | cut -d':' -f2- | tr -s ' ' '\n' | sed -e 's/[<>=].*//g' -e '/^$/d' -e '/None/d' >> "$VERIFY_LIST"
-    log "Dependencies added to $VERIFY_LIST."
-else
-    warn "Could not fetch remote dependency info for $CORE_PKG. Skipping verify list append."
-fi
-# --------------------------------------------------------
-
-# 1. 委托 AUR 助手安装大包
-log "Installing $CORE_PKG and all its dependencies via AUR..."
-if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$CORE_PKG"; then
-    critical_failure_handler "Failed to install '$CORE_PKG' from AUR."
-fi
-
-# 2. 调用 CLI 脚本完成初始化
+# 调用 CLI 脚本完成初始化
 log "Running shorinniri initialization..."
 if ! exe as_user shorinniri init; then
     critical_failure_handler "shorinniri initialization failed. Aborting installer."
 fi
+
+# 放在 init 之后：init 失败时，以前的桌面还要用它的面板
+disable_panel_services
 
 # ==============================================================================
 # STEP 2: Deploy Static Resources
@@ -82,9 +53,7 @@ log "Deploying wallpapers..."
 WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
 WALLPAPER_DIR="$HOME_DIR/Pictures/Wallpapers"
 if [ -d "$WALLPAPER_SOURCE_DIR" ]; then
-    as_user mkdir -p "$WALLPAPER_DIR"
-    force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
-    chown -R "$TARGET_USER:" "$WALLPAPER_DIR"
+    force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR"
 fi
 
 # ==============================================================================
@@ -92,15 +61,10 @@ fi
 # ==============================================================================
 section "Step 3/3" "Cleanup & Boot Configuration"
 
-
-
-log "Cleaning up legacy TTY autologin configs..."
-
 if [ "$SKIP_DM" = true ]; then
-    warn "You will need to start your session manually from the TTY."
+    log "Display Manager setup skipped."
 else
     setup_ly
 fi
-rm -f "$SUDO_TEMP_FILE"
 trap - ERR
 success "Module 04 completed successfully. Shorin Niri is ready!"
