@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ==============================================================================
-# 99-apps.sh - Common Applications (FZF Menu + Split Repo/AUR + Retry Logic)
+# 99-apps.sh - Common Applications (FZF Menu + Batch Install + Retry Logic)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,7 +10,7 @@ source "$SCRIPT_DIR/00-utils.sh"
 
 # --- [CONFIGURATION] ---
 # LazyVim 硬性依赖列表 (Moved from niri-setup)
-LAZYVIM_DEPS=("neovim" "ripgrep" "fd" "ttf-googlesanscode-nerd" "git")
+LAZYVIM_DEPS=("neovim" "ripgrep" "fd" "ttf-googlesanscode-nerd" "git" "tree-sitter-cli")
 
 check_root
 
@@ -19,8 +19,6 @@ if ! command -v fzf &> /dev/null; then
     log "Installing dependency: fzf..."
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
-
-trap 'echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
 
 # ------------------------------------------------------------------------------
 # 0. Identify Target User & Helper
@@ -37,11 +35,6 @@ fi
 HOME_DIR="/home/$TARGET_USER"
 info_kv "Target" "$TARGET_USER"
 
-# Helper function for user commands
-as_user() {
-  runuser -u "$TARGET_USER" -- "$@"
-}
-
 # ------------------------------------------------------------------------------
 # 1. List Selection & User Prompt
 # ------------------------------------------------------------------------------
@@ -52,21 +45,18 @@ else
 fi
 LIST_FILE="$PARENT_DIR/$LIST_FILENAME"
 
-REPO_APPS=()
-AUR_APPS=()
+APPS=()
 FLATPAK_APPS=()
 FAILED_PACKAGES=()
 INSTALL_LAZYVIM=false
 
 if [ ! -f "$LIST_FILE" ]; then
     warn "File $LIST_FILENAME not found. Skipping."
-    trap - INT
     exit 0
 fi
 
 if ! grep -q -vE "^\s*#|^\s*$" "$LIST_FILE"; then
     warn "App list is empty. Skipping."
-    trap - INT
     exit 0
 fi
 
@@ -83,7 +73,7 @@ SELECTED_RAW=""
 # Case 1: Timeout (Auto Install ALL - Default to N)
 if [ $READ_STATUS -ne 0 ]; then
     echo "" 
-    warn "Timeout reached (60s). Auto-installing ALL applications from list..."
+    log "Timeout reached (60s). Auto-installing ALL applications from list..."
     SELECTED_RAW=$(grep -vE "^\s*#|^\s*$" "$LIST_FILE" | sed -E 's/[[:space:]]+#/\t#/')
 
 # Case 2: User Input
@@ -111,7 +101,7 @@ else
                 --bind 'load:select-all' \
                 --bind 'ctrl-a:select-all,ctrl-d:deselect-all,j:down,k:up' \
                 --info=inline \
-                --header="[TAB] TOGGLE | [ENTER] INSTALL | [CTRL-D] DE-ALL | [CTRL-A] SE-ALL" \
+                --header=$'[TAB] TOGGLE | [ENTER] INSTALL | [CTRL-D] DE-ALL | [CTRL-A] SE-ALL\n[ESC] or [CTRL-C] INSTALL NOTHING' \
                 --preview "echo {} | cut -f2 -d$'\t' | sed 's/^# //'" \
                 --preview-window=down:45%:wrap:border-up \
                 --color=dark \
@@ -126,7 +116,6 @@ else
         
         if [ -z "$SELECTED_RAW" ]; then
             log "Skipping application installation (User cancelled selection in FZF)."
-            trap - INT
             exit 0
         fi
     fi
@@ -144,7 +133,7 @@ while IFS= read -r line; do
     # Check for LazyVim explicitly (Case insensitive check)
     if [[ "${raw_pkg,,}" == "lazyvim" ]]; then
         INSTALL_LAZYVIM=true
-        REPO_APPS+=("${LAZYVIM_DEPS[@]}")
+        APPS+=("${LAZYVIM_DEPS[@]}")
         info_kv "Config" "LazyVim detected" "Setup deferred to Post-Install"
         continue
     fi
@@ -152,99 +141,40 @@ while IFS= read -r line; do
     if [[ "$raw_pkg" == flatpak:* ]]; then
         clean_name="${raw_pkg#flatpak:}"
         FLATPAK_APPS+=("$clean_name")
-    elif [[ "$raw_pkg" == AUR:* ]]; then
-        clean_name="${raw_pkg#AUR:}"
-        AUR_APPS+=("$clean_name")
     else
-        REPO_APPS+=("$raw_pkg")
+        APPS+=("$raw_pkg")
     fi
 done <<< "$SELECTED_RAW"
 
-info_kv "Scheduled" "Repo: ${#REPO_APPS[@]}" "AUR: ${#AUR_APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
-
-# ------------------------------------------------------------------------------
-#[SETUP] GLOBAL SUDO CONFIGURATION
-# ------------------------------------------------------------------------------
-if [ ${#REPO_APPS[@]} -gt 0 ] || [ ${#AUR_APPS[@]} -gt 0 ]; then
-    log "Configuring temporary NOPASSWD for installation..."
-    SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_apps"
-    echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-    chmod 440 "$SUDO_TEMP_FILE"
-fi
+info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 
 # ------------------------------------------------------------------------------
 # 3. Install Applications
 # ------------------------------------------------------------------------------
 
-# --- A. Install Repo Apps (BATCH MODE) ---
-if [ ${#REPO_APPS[@]} -gt 0 ]; then
-    section "Step 1/3" "Official Repository Packages (Batch)"
-    
-    REPO_QUEUE=()
-    for pkg in "${REPO_APPS[@]}"; do
-        if pacman -Qi "$pkg" &>/dev/null; then
-            log "Skipping '$pkg' (Already installed)."
-        else
-            REPO_QUEUE+=("$pkg")
-        fi
-    done
+grant_temp_sudo
 
-    if [ ${#REPO_QUEUE[@]} -gt 0 ]; then
-        BATCH_LIST="${REPO_QUEUE[*]}"
-        info_kv "Installing" "${#REPO_QUEUE[@]} packages via Pacman/Yay"
-        
-        if ! exe as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None $BATCH_LIST; then
-            error "Batch installation failed. Some repo packages might be missing."
-            for pkg in "${REPO_QUEUE[@]}"; do
-                FAILED_PACKAGES+=("repo:$pkg")
-            done
-        else
-            success "Repo batch installation completed."
-        fi
+# --- A. Install Repo/AUR Apps ---
+if [ ${#APPS[@]} -gt 0 ]; then
+    section "Step 1/2" "Repository & AUR Packages"
+
+    # lazyvim and neovim both ask for neovim
+    mapfile -t APPS < <(printf '%s\n' "${APPS[@]}" | sort -u)
+
+    # The desktop took a while to install. If the mirrors changed since the databases
+    # were synced, downloads fail.
+    if system_upgrade; then
+        install_optional_pkgs "${APPS[@]}"
     else
-        log "All Repo packages are already installed."
+        # Installing new packages now would be a partial upgrade
+        error "The system upgrade failed, so no applications were installed. To install them later, run: yay -Syu $(pacman -T "${APPS[@]}" | xargs)"
     fi
+    mapfile -t FAILED_PACKAGES < <(pacman -T "${APPS[@]}")
 fi
 
-# --- B. Install AUR Apps (INDIVIDUAL MODE + RETRY) ---
-if [ ${#AUR_APPS[@]} -gt 0 ]; then
-    section "Step 2/3" "AUR Packages "
-    
-    for app in "${AUR_APPS[@]}"; do
-        if pacman -Qi "$app" &>/dev/null; then
-            log "Skipping '$app' (Already installed)."
-            continue
-        fi
-
-
-        log "Installing AUR: $app ..."
-        install_success=false
-        max_retries=1
-        
-        for (( i=0; i<=max_retries; i++ )); do
-            if [ $i -gt 0 ]; then
-                warn "Retry $i/$max_retries for '$app' ..."
-            fi
-            
-            if as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None "$app"; then
-                install_success=true
-                success "Installed $app"
-                break
-            else
-                warn "Attempt $((i+1)) failed for $app"
-            fi
-        done
-
-        if [ "$install_success" = false ]; then
-            error "Failed to install $app after $((max_retries+1)) attempts."
-            FAILED_PACKAGES+=("aur:$app")
-        fi
-    done
-fi
-
-# --- C. Install Flatpak Apps (INDIVIDUAL MODE) ---
+# --- B. Install Flatpak Apps (INDIVIDUAL MODE) ---
 if [ ${#FLATPAK_APPS[@]} -gt 0 ]; then
-    section "Step 3/3" "Flatpak Packages (Individual)"
+    section "Step 2/2" "Flatpak Packages (Individual)"
     
     for app in "${FLATPAK_APPS[@]}"; do
         if flatpak info "$app" &>/dev/null; then
@@ -263,7 +193,7 @@ if [ ${#FLATPAK_APPS[@]} -gt 0 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Environment & Additional Configs (Virt/Wine/Steam/LazyVim)
+# 4. Environment & Additional Configs (Virt/LazyVim)
 # ------------------------------------------------------------------------------
 section "Post-Install" "System & App Tweaks"
 
@@ -271,102 +201,26 @@ section "Post-Install" "System & App Tweaks"
 if pacman -Qi virt-manager &>/dev/null && ! systemd-detect-virt -q; then
   info_kv "Config" "Virt-Manager detected"
   
-  # 1. 安装完整依赖
-  # iptables-nft 和 dnsmasq 是默认 NAT 网络必须的
-  log "Installing QEMU/KVM dependencies..."
-  pacman -S --noconfirm --needed qemu-full virt-manager swtpm dnsmasq virt-viewer
-
+  # 1. 安装完整依赖。dnsmasq 是默认 NAT 网络必须的；
+  #    装好 qemu 之后，virt-manager 第一次打开会自己连接 qemu:///system
   # 2. 添加用户组 (需要重新登录生效)
-  log "Adding $TARGET_USER to libvirt group..."
-  usermod -a -G libvirt "$TARGET_USER"
-  # 同时添加 kvm 和 input 组以防万一
-  usermod -a -G kvm,input "$TARGET_USER"
-
   # 3. 开启服务
-  log "Enabling libvirtd service..."
-  systemctl enable --now libvirtd
-
-  # 4. [修复] 强制设置 virt-manager 默认连接为 QEMU/KVM
-  # 解决第一次打开显示 LXC 或无法连接的问题
-  log "Setting default URI to qemu:///system..."
-  
-  # 编译 glib schemas (防止 gsettings 报错)
-  glib-compile-schemas /usr/share/glib-2.0/schemas/
-
-  # 强制写入 Dconf 配置
-  # uris: 连接列表
-  # autoconnect: 自动连接的列表
-  as_user gsettings set org.virt-manager.virt-manager.connections uris "['qemu:///system']"
-  as_user gsettings set org.virt-manager.virt-manager.connections autoconnect "['qemu:///system']"
-
-  # 5. 配置网络 (Default NAT)
-  log "Starting default network..."
-  sleep 3
-  virsh net-start default >/dev/null 2>&1 || warn "Default network might be already active."
-  virsh net-autostart default >/dev/null 2>&1 || true
-  
-  success "Virtualization (KVM) configured."
-fi
-
-# --- [NEW] Wine Configuration & Fonts ---
-if command -v wine &>/dev/null; then
-  info_kv "Config" "Wine detected"
-  
-  # 1. 安装 Gecko 和 Mono
-  log "Ensuring Wine Gecko/Mono are installed..."
-  pacman -S --noconfirm --needed wine wine-gecko wine-mono 
-
-  # 2. 初始化 Wine (使用 wineboot -u 在后台运行，不弹窗)
-  WINE_PREFIX="$HOME_DIR/.wine"
-  if [ ! -d "$WINE_PREFIX" ]; then
-    log "Initializing wine prefix (This may take a minute)..."
-    # WINEDLLOVERRIDES prohibits popups
-    as_user env WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -u
-    # Wait for completion
-    as_user wineserver -w
+  # 4. 默认 NAT 网络开机自动启动。用户自己删掉了这个网络时不管它
+  log "Setting up QEMU/KVM, libvirtd and the default network..."
+  if exe pacman -S --noconfirm --needed qemu-full virt-manager swtpm dnsmasq virt-viewer \
+    && exe usermod -a -G libvirt "$TARGET_USER" \
+    && exe systemctl enable --now libvirtd \
+    && NETWORKS=$(virsh net-list --all --name) \
+    && { ! grep -qx default <<< "$NETWORKS" || exe virsh net-autostart default; }; then
+    # 刚升级过内核时加载不了网桥模块，要等重启
+    if grep -qx default <<< "$NETWORKS" && ! virsh net-list --name | grep -qx default; then
+      exe virsh net-start default || warn "The default network will start after reboot."
+    fi
+    success "Virtualization (KVM) configured."
   else
-    log "Wine prefix already exists."
+    error "Virtualization setup is incomplete, so virtual machines may not start or have no network."
+    FAILED_PACKAGES+=("virt-manager (QEMU/KVM setup)")
   fi
-
-  # 3. 复制字体
-  FONT_SRC="$PARENT_DIR/resources/windows-sim-fonts"
-  FONT_DEST="$WINE_PREFIX/drive_c/windows/Fonts"
-
-  if [ -d "$FONT_SRC" ]; then
-    log "Copying Windows fonts from resources..."
-    
-    # 1. 确保目标目录存在 (以用户身份创建)
-    if [ ! -d "$FONT_DEST" ]; then
-        as_user mkdir -p "$FONT_DEST"
-    fi
-
-    # 2. 执行复制 (关键修改：直接以目标用户身份复制，而不是 Root 复制后再 Chown)
-    # 使用 cp -rT 确保目录内容合并，而不是把源目录本身拷进去
-    # 注意：这里假设 as_user 能够接受命令参数。如果 as_user 只是简单的 su/sudo 封装：
-    if sudo -u "$TARGET_USER" cp -rf "$FONT_SRC"/. "$FONT_DEST/"; then
-        success "Fonts copied successfully."
-    else
-        error "Failed to copy fonts."
-    fi
-
-    # 3. 强制刷新 Wine 字体缓存 (非常重要！)
-    # 字体文件放进去了，但 Wine 不一定会立刻重修构建 fntdata.dat
-    # 杀死 wineserver 会强制 Wine 下次启动时重新扫描系统和本地配置
-    log "Refreshing Wine font cache..."
-    if command -v wineserver &> /dev/null; then
-        # 必须以目标用户身份执行 wineserver -k
-        as_user env WINEPREFIX="$WINE_PREFIX" wineserver -k
-    fi
-    
-    success "Wine fonts installed and cache refresh triggered."
-  else
-    warn "Resources font directory not found at: $FONT_SRC"
-  fi
-fi
-
-if command -v lutris &> /dev/null; then 
-    log "Lutris detected. Installing 32-bit gaming dependencies..."
-    pacman -S --noconfirm --needed alsa-plugins giflib glfw gst-plugins-base-libs lib32-alsa-plugins lib32-giflib lib32-gst-plugins-base-libs lib32-gtk3 lib32-libjpeg-turbo lib32-libva lib32-mpg123  lib32-openal libjpeg-turbo libva libxslt mpg123 openal ttf-liberation
 fi
 
 # --- [MOVED] LazyVim Configuration ---
@@ -374,14 +228,18 @@ if [ "$INSTALL_LAZYVIM" = true ]; then
   section "Config" "Applying LazyVim Overrides"
   NVIM_CFG="$HOME_DIR/.config/nvim"
 
-  if [ -d "$NVIM_CFG" ]; then
-    BACKUP_PATH="$HOME_DIR/.config/nvim.old.apps.$(date +%s)"
-    warn "Collision detected. Moving existing nvim config to $BACKUP_PATH"
-    mv "$NVIM_CFG" "$BACKUP_PATH"
-  fi
+  # 上次克隆到一半被打断时留下的目录，不清掉 git 会拒绝克隆
+  as_user rm -rf "$NVIM_CFG.lazyvim"
 
-  log "Cloning LazyVim starter..."
-  if as_user git clone https://github.com/LazyVim/starter "$NVIM_CFG"; then
+  if grep -qs "LazyVim/LazyVim" "$NVIM_CFG/lua/config/lazy.lua"; then
+    log "LazyVim config already exists. Keeping it."
+  elif exe as_user git clone https://github.com/LazyVim/starter "$NVIM_CFG.lazyvim"; then
+    if [ -d "$NVIM_CFG" ]; then
+      BACKUP_PATH="$HOME_DIR/.config/nvim.old.apps.$(date +%s)"
+      warn "Collision detected. Moving existing nvim config to $BACKUP_PATH"
+      mv "$NVIM_CFG" "$BACKUP_PATH"
+    fi
+    mv "$NVIM_CFG.lazyvim" "$NVIM_CFG"
     rm -rf "$NVIM_CFG/.git"
     
     # === 自动配置 fcitx5 切换 ===
@@ -400,6 +258,7 @@ EOF
     success "LazyVim installed (Override) with Fcitx5 fix."
   else
     error "Failed to clone LazyVim."
+    FAILED_PACKAGES+=("lazyvim")
   fi
 fi
 
@@ -410,22 +269,19 @@ log "Hiding useless .desktop files"
 run_hide_desktop_file
 
 # --- Post-Dotfiles Configuration: Firefox ---
-section "Config" "Firefox UI Customization"
-MOZILLA_DIR="$HOME_DIR/.config/mozilla"
+if command -v firefox &>/dev/null; then
+    section "Config" "Firefox UI Customization"
 
-if [ -d "$MOZILLA_DIR" ]; then 
-    log "Backing up existing mozilla directory..."
-    mv "$MOZILLA_DIR" "$MOZILLA_DIR.bak.$(date +%s)"
+    # Only for users without a Firefox profile. ~/.mozilla/firefox is the old location;
+    # if it exists, Firefox ignores ~/.config/mozilla.
+    if [ -d "$HOME_DIR/.config/mozilla/firefox" ] || [ -d "$HOME_DIR/.mozilla/firefox" ]; then
+        log "Firefox profile already exists. Keeping it."
+    else
+        log "Deploying Firefox profile..."
+        as_user mkdir -p "$HOME_DIR/.config/mozilla"
+        force_copy "$PARENT_DIR/resources/firefox" "$HOME_DIR/.config/mozilla/firefox"
+    fi
 fi
-    
-if mkdir -p "$MOZILLA_DIR"; then 
-    log "directory created."
-fi
-if cp -rf "$PARENT_DIR/resources/firefox" "$MOZILLA_DIR/"; then
-    chown -R "$TARGET_USER" "$MOZILLA_DIR"
-    log "firefox dotfiles doployed."
-fi
-section "Config" "clash tun"
 
 # --- mangohud --- 
 section "Config" "MangoHud Configuration"
@@ -440,14 +296,6 @@ if command -v mangohud &>/dev/null; then
 
 fi 
 
-
-# ------------------------------------------------------------------------------
-# [FIX] CLEANUP GLOBAL SUDO CONFIGURATION
-# ------------------------------------------------------------------------------
-if [ -f "$SUDO_TEMP_FILE" ]; then
-    log "Revoking temporary NOPASSWD..."
-    rm -f "$SUDO_TEMP_FILE"
-fi
 
 # ------------------------------------------------------------------------------
 # 5. Generate Failure Report
@@ -466,14 +314,9 @@ if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then
     chown "$TARGET_USER:$TARGET_USER" "$REPORT_FILE"
     
     echo ""
-    warn "Some applications failed to install."
-    warn "A report has been saved to:"
-    echo -e "   ${BOLD}$REPORT_FILE${NC}"
+    warn "Some applications failed to install. The list is in $REPORT_FILE"
 else
     success "All scheduled applications processed successfully."
 fi
-
-# Reset Trap
-trap - INT
 
 log "Module 99-apps completed."

@@ -2,10 +2,9 @@
 gdu                                      # TUI Disk Usage Analyzer
 baobab                                   # GUI Disk Usage Analyzer
 mission-center                           # System Monitor (Task Manager style)
-gparted                                  # Disk Management Utility (Disks)
+gparted                                  # Disk Management Utility
 gnome-font-viewer                        # manage fonts easily
 fcitx5-mozc                              # Japanese Input Method
-rime-wubi                                # wubi input method
 firefox                                  # the best browser on linux
 transmission-gtk                         # BitTorrent Client
 localsend                                # send files to other devices
@@ -18,7 +17,6 @@ lutris                                   # Gaming outside steam
 steam                                    # Gaming Platform (Valve)
 mangohud                                 # OSD tool for gaming (like msi afterburner)
 lact                                     # GPU Control Tool (Overclocking/Fan)
-#wine                                     # run windows exe 
 virt-manager                             # KVM qemu virtual machine
 lazyvim                                  # Great preset of neovim 
 neovim                                   # Advanced version of vim 
@@ -38,7 +36,7 @@ protonplus                               # manage proton
 linuxqq                     # Tencent QQ 
 linuxqq-wayland-fix                      # fix wayland qq issues
 wechat-appimage                      # WeChat (AppImage)
-lsfg-vk-bin                          # yellow duck frame generator
+lsfg-vk                              # yellow duck frame generator
 mangojuice                       # GUI for mangohud                
 visual-studio-code-bin               # vscode 
 pins-git			                 # Manage .desktop

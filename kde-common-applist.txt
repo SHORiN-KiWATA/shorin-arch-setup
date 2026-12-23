@@ -5,7 +5,7 @@ ksystemlog                               # System Log Viewer
 pacman-contrib                           # Pacman utilities (paccache, checkupdates)
 lact                                     # GPU Control Panel (Overclocking/Fan control)
 gwenview                                 # Image Viewer (KDE Native)
-upscaler                                 # # AI Image Upscaler (Enhance low-res images)
+upscaler                                 # AI Image Upscaler (Enhance low-res images)
 kcalc                                    # Calculator (KDE Native)
 
 # --- Disk & Filesystem Tools ---
@@ -26,7 +26,8 @@ gearlever                                # AppImage Manager (Integrates AppImage
 easyeffects                              # Audio Effects for PipeWire (Equalizer/Noise reduction)
 foliate                                  # book reader
 # --- AUR Packages (Social) ---
-linuxqq                     # Tencent QQ (AppImage)
+linuxqq                     # Tencent QQ
+linuxqq-wayland-fix                      # fix wayland qq issues
 wechat-appimage                      # WeChat (AppImage)
-video-downloader                     #Video Downloader (YouTube/Bilibili)
+video-downloader                     # Video Downloader (YouTube/Bilibili)
 typora-free				 # markdown editor
