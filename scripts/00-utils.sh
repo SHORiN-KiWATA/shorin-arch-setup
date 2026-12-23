@@ -513,7 +513,7 @@ run_hide_desktop_file() {
         "yazi.desktop"
         "btop.desktop"
         "vim.desktop"
-        "nvim.desktop"
+        "org.neovim.nvim.desktop"
         "nvtop.desktop"
         "mpv.desktop"
         "org.gnome.Settings.desktop"
