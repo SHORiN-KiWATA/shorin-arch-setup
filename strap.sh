@@ -68,8 +68,9 @@ run_as_root() {
 TARGET_BRANCH="${BRANCH:-main}"
 TARGET_DIR="/tmp/shorin-arch-setup"
 
-# 预估源码压缩包体积，用于 pv 显示下载进度。
-EXPECTED_SIZE="53M"
+# 预估源码压缩包体积，用于 pv 显示下载进度。仓库里的大文件有增减时，用这条命令重新量（单位 MiB）：
+# git archive --prefix=x/ HEAD | gzip | wc -c
+EXPECTED_SIZE="27M"
 
 # --- [执行流程] ---
 
