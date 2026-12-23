@@ -575,6 +575,7 @@ check_dm_conflict() {
             
             if [[ "$choice" =~ ^[[:space:]]*[Nn](o|O)?[[:space:]]*$ ]]; then
                 export SKIP_DM=true
+                log "No login screen will be set up. After the reboot, log in on the TTY and start the desktop from there."
             else
                 export SKIP_DM=false
             fi
