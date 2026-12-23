@@ -48,7 +48,6 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     
     log "Executing DMS installer as user ($TARGET_USER)..."
     log "NOTE: If the installer asks for input, this script might hang."
-    pacman -S --noconfirm vulkan-headers
     # duxinstall 的界面在安装失败、用户中途退出时也返回 0，所以还要检查 dms 命令是否存在。
     if runuser -u "$TARGET_USER" -- bash -c "cd ~ && $INSTALLER_SCRIPT" && command -v dms &>/dev/null; then
         success "DMS installed successfully."
