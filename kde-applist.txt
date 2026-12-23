@@ -1,25 +1,17 @@
-# --- Shell & Terminal Enhancements ---
-fish                                     # Friendly Interactive Shell
-starship                                 # Cross-shell customizable prompt
-eza                                      # Modern replacement for 'ls' (with icons)
-zoxide                                   # Smarter 'cd' command (directory jumper)
+# --- Terminal Tools ---
 fastfetch                                # Fast system information fetcher (Neofetch alternative)
 imagemagick                              # Powerful image manipulation tools (CLI)
 jq                                       # Command-line JSON processor
-timg
-bat                                      # Better 'cat' command
+timg                                     # Terminal image and video viewer
 yazi				         # TUI file manager
 # --- KDE Applications ---
 ark                                      # Archiving Tool (Zip, Tar, 7z GUI)
-kate                                     # Advanced Text Editor for KDE
-plasma-login-manager                     # new DM for KDE Plasma
 ttf-googlesanscode-nerd                  # Google Sans Code Font (Nerd Font Patched)
 
-# --- KDE Visual Effects (AUR) ---
-#AUR:kwin-effect-rounded-corners-git      # Force rounded corners on all windows (Shader based)
+# --- KDE Visual Effects ---
+#kwin-effect-rounded-corners-git          # Force rounded corners on all windows (Shader based)
 kwin-effects-geometry-change              # KWin animation for window resizing/geometry changes
 shorin-contrib-git                        # shorin utils
-rime-wanxiang-gram-zh-hans                # ime model
 shorin-proton-wrapper-git                 # shorin's proton wrapper 
 ttf-maplemono-nf-cn                       # Maple Mono NF CN font (中文等宽)
 litemiyu-bin				  # Ai agent

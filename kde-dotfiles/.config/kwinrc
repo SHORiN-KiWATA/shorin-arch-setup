@@ -46,20 +46,8 @@ Size=8
 [Script-desktopchangeosd]
 PopupHideDelay=0
 
-[Tiling]
-padding=4
-
-[Tiling][ab7beb6a-c92b-4a4d-9b70-5360ba5311e3][c7d12e0c-6522-4cee-ac2b-398fc73721d5]
-tiles={"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}
-
-[Tiling][f6df2954-14b9-49c8-a636-9555f57dfed7][c7d12e0c-6522-4cee-ac2b-398fc73721d5]
-tiles={"layoutDirection":"horizontal","tiles":[{"layoutDirection":"vertical","tiles":[{"height":0.5},{"height":0.5}],"width":0.39111111111111085},{"layoutDirection":"vertical","tiles":[{"height":0.5},{"height":0.5}],"width":0.400555555555556},{"layoutDirection":"vertical","tiles":[{"height":0.5},{"height":0.5}],"width":0.20833333333333315}]}
-
 [Wayland]
 InputMethod[$e]=/usr/share/applications/fcitx5-wayland-launcher.desktop
-
-[Xwayland]
-Scale=1.6
 
 [org.kde.kdecoration2]
 ButtonsOnLeft=MF

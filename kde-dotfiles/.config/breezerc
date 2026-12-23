@@ -1,5 +1,5 @@
 [Common]
-OutlineIntensity=OutlineOff
+OutlineEnabled=false
 RoundedCorners=false
 
 [Style]

@@ -1,20 +1,16 @@
 #!/bin/bash
 
 # ==============================================================================
-# 06-kdeplasma-setup.sh - KDE Plasma Setup (FZF Menu + Robust Installation)
+# 04b-kdeplasma-setup.sh - KDE Plasma Setup (FZF Menu + Robust Installation)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARENT_DIR="$(dirname "$SCRIPT_DIR")"
 source "$SCRIPT_DIR/00-utils.sh"
 
-DEBUG=${DEBUG:-0}
-CN_MIRROR=${CN_MIRROR:-0}
-
 check_root
 
 # 初始化 Verify 列表
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 # Ensure FZF is installed
@@ -23,9 +19,7 @@ if ! command -v fzf &> /dev/null; then
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
 
-trap 'echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
-
-section "Phase 6" "KDE Plasma Environment"
+section "Phase 4b" "KDE Plasma Environment"
 
 # ------------------------------------------------------------------------------
 # 0. Identify Target User & DM Check
@@ -36,125 +30,39 @@ info_kv "Target" "$TARGET_USER"
 # 调用 Utils 函数进行冲突检测 (会自动设置 $SKIP_DM 变量)
 check_dm_conflict
 
+# NOPASSWD for yay
+grant_temp_sudo
+
 # ------------------------------------------------------------------------------
 # 1. Install KDE Plasma Base
 # ------------------------------------------------------------------------------
-section "Step 1/5" "Plasma Core"
+section "Step 1/4" "Plasma Core"
 
 log "Installing KDE Plasma Meta & Apps..."
-KDE_PKGS="plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager"
+KDE_PKGS=(plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager)
+# Konsole 默认运行 fish，config.fish 每次启动都用到后面四个，缺了 ls、cat 就不能用
+KDE_PKGS+=(fish starship zoxide eza bat)
 
-# 注入 Verify 列表
-echo "$KDE_PKGS" >> "$VERIFY_LIST"
-exe pacman -S --noconfirm --needed $KDE_PKGS
+# 截图工具 Spectacle 的文字识别用，装不上不影响桌面。要在 plasma-meta 之前装：
+# tesseract 至少需要一种语言，到时一种都没有，--noconfirm 会选列表里的第一个，南非荷兰语
+install_optional_pkgs tesseract-data-chi_sim tesseract-data-eng
+
+install_desktop_pkgs "${KDE_PKGS[@]}"
 success "KDE Plasma installed."
 
 # ------------------------------------------------------------------------------
-# 2. Software Store & Network (Smart Mirror Selection)
+# 2. Install Dependencies (FZF Selection)
 # ------------------------------------------------------------------------------
-section "Step 2/5" "Software Store & Network"
-
-log "Configuring Discover & Flatpak..."
-
-FLATPAK_PKGS="flatpak flatpak-kcm"
-echo "$FLATPAK_PKGS" >> "$VERIFY_LIST"
-exe pacman -S --noconfirm --needed $FLATPAK_PKGS
-
-exe flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-
-# --- Network Detection Logic ---
-CURRENT_TZ=$(readlink -f /etc/localtime)
-IS_CN_ENV=false
-
-if [[ "$CURRENT_TZ" == *"Shanghai"* ]]; then
-    IS_CN_ENV=true
-    info_kv "Region" "China (Timezone)"
-elif [ "$CN_MIRROR" == "1" ]; then
-    IS_CN_ENV=true
-    info_kv "Region" "China (Manual Env)"
-elif [ "$DEBUG" == "1" ]; then
-    IS_CN_ENV=true
-    warn "DEBUG MODE: Forcing China Environment"
-fi
-
-# --- Mirror Configuration ---
-if [ "$IS_CN_ENV" = true ]; then
-    log "Enabling China Optimizations..."
-    select_flathub_mirror
-    success "Optimizations Enabled."
-else
-    log "Using Global Official Sources."
-fi
-
-# NOPASSWD for yay
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-
-# ------------------------------------------------------------------------------
-# 3. Install Dependencies (FZF Selection + Retry Logic)
-# ------------------------------------------------------------------------------
-section "Step 3/5" "KDE Dependencies"
+section "Step 2/4" "KDE Dependencies"
 
 LIST_FILE="$PARENT_DIR/kde-applist.txt"
-UNDO_SCRIPT="$PARENT_DIR/undochange.sh"
-
-# --- Critical Failure Handler ---
-critical_failure_handler() {
-    local failed_pkg="$1"
-    
-    # Disable trap to prevent loops
-    trap - ERR
-    
-    echo ""
-    echo -e "\033[0;31m################################################################\033[0m"
-    echo -e "\033[0;31m#                                                              #\033[0m"
-    echo -e "\033[0;31m#   CRITICAL INSTALLATION FAILURE DETECTED                     #\033[0m"
-    echo -e "\033[0;31m#   Package: $failed_pkg                                       #\033[0m"
-    echo -e "\033[0;31m#   Status: Package not found after install attempt.           #\033[0m"
-    echo -e "\033[0;31m#                                                              #\033[0m"
-    echo -e "\033[0;31m#   Would you like to restore snapshot (undo changes)?         #\033[0m"
-    echo -e "\033[0;31m################################################################\033[0m"
-    echo ""
-
-    while true; do
-        read -p "Execute System Recovery? [y/n]: " -r choice
-        case "$choice" in 
-            [yY][eE][sS]|[yY]) 
-                if [ -f "$UNDO_SCRIPT" ]; then
-                    warn "Executing recovery script: $UNDO_SCRIPT"
-                    bash "$UNDO_SCRIPT"
-                    exit 1
-                else
-                    error "Recovery script not found at: $UNDO_SCRIPT"
-                    exit 1
-                fi
-                ;;
-            [nN][oO]|[nN])
-                warn "User chose NOT to recover. System might be in a broken state."
-                error "Installation aborted due to failure in: $failed_pkg"
-                exit 1
-                ;;
-            *)
-                echo -e "\033[1;33mInvalid input. Please enter 'y' to recover or 'n' to abort.\033[0m"
-                ;;
-        esac
-    done
-}
-
-# --- Verification Function ---
-verify_installation() {
-    local pkg="$1"
-    if pacman -Q "$pkg" &>/dev/null; then return 0; else return 1; fi
-}
 
 if [ -f "$LIST_FILE" ]; then
     
-    REPO_APPS=()
-    AUR_APPS=()
+    SELECTED_APPS=()
 
     # ---------------------------------------------------------
-    # 3.1 Countdown Logic
+    # 2.1 Countdown Logic
     # ---------------------------------------------------------
     if ! grep -q -vE "^\s*#|^\s*$" "$LIST_FILE"; then
         warn "App list is empty. Skipping."
@@ -171,7 +79,7 @@ if [ -f "$LIST_FILE" ]; then
         fi
 
         # ---------------------------------------------------------
-        # 3.2 FZF Selection Logic
+        # 2.2 FZF Selection Logic
         # ---------------------------------------------------------
         SELECTED_RAW=""
 
@@ -208,7 +116,7 @@ if [ -f "$LIST_FILE" ]; then
             clear
             
             if [ -z "$SELECTED_RAW" ]; then
-                warn "User cancelled selection. Skipping Step 3."
+                log "User cancelled selection. Skipping Step 2."
                 # Empty arrays
             fi
         else
@@ -218,219 +126,82 @@ if [ -f "$LIST_FILE" ]; then
         fi
 
         # ---------------------------------------------------------
-        # 3.3 Categorize Selection
+        # 2.3 Parse Selection
         # ---------------------------------------------------------
         if [ -n "$SELECTED_RAW" ]; then
-            log "Processing selection..."
-            while IFS= read -r line; do
-                # Extract Name (Before TAB)
-                raw_pkg=$(echo "$line" | cut -f1 -d$'\t' | xargs)
-                [[ -z "$raw_pkg" ]] && continue
-                
-                # Legacy compatibility (imagemagick)
-                [ "$raw_pkg" == "imagemagic" ] && raw_pkg="imagemagick"
-
-                # Identify AUR vs Repo
-                if [[ "$raw_pkg" == AUR:* ]]; then
-                    clean_name="${raw_pkg#AUR:}"
-                    AUR_APPS+=("$clean_name")
-                elif [[ "$raw_pkg" == *"-git" ]]; then
-                    # Implicit AUR if ending in -git (Legacy logic support)
-                    AUR_APPS+=("$raw_pkg")
-                else
-                    REPO_APPS+=("$raw_pkg")
-                fi
-            done <<< "$SELECTED_RAW"
+            # Extract Name (Before TAB)
+            mapfile -t SELECTED_APPS < <(cut -f1 <<< "$SELECTED_RAW" | tr -d ' ')
         fi
     fi
 
-    info_kv "Scheduled" "Repo: ${#REPO_APPS[@]}" "AUR: ${#AUR_APPS[@]}"
-    
-    # 注入 FZF 选中的包到 Verify 列表
-    echo "${REPO_APPS[@]}" >> "$VERIFY_LIST"
-    echo "${AUR_APPS[@]}" >> "$VERIFY_LIST"
+    info_kv "Scheduled" "${#SELECTED_APPS[@]} packages"
 
     # ---------------------------------------------------------
-    # 3.4 Install Applications
+    # 2.4 Install Applications
     # ---------------------------------------------------------
-
-    # --- A. Install Repo Apps (BATCH MODE) ---
-    if [ ${#REPO_APPS[@]} -gt 0 ]; then
-        log "Phase 1: Batch Installing Repository Packages..."
-        
-        # Filter installed
-        REPO_QUEUE=()
-        for pkg in "${REPO_APPS[@]}"; do
-            if ! pacman -Qi "$pkg" &>/dev/null; then
-                REPO_QUEUE+=("$pkg")
-            fi
-        done
-
-        if [ ${#REPO_QUEUE[@]} -gt 0 ]; then
-            # Batch Install
-            exe runuser -u "$TARGET_USER" -- yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${REPO_QUEUE[@]}"
-            
-            # Verify Loop
-            log "Verifying batch installation..."
-            for pkg in "${REPO_QUEUE[@]}"; do
-                if ! verify_installation "$pkg"; then
-                    warn "Verification failed for '$pkg'. Retrying individually..."
-                    exe runuser -u "$TARGET_USER" -- yay -S --noconfirm --needed "$pkg"
-                    
-                    if ! verify_installation "$pkg"; then
-                        critical_failure_handler "$pkg (Repo)"
-                    else
-                        success "Verified: $pkg"
-                    fi
-                fi
-            done
-            success "Batch phase verified."
-        else
-            log "All selected repo packages are already installed."
-        fi
-    fi
-
-    # --- B. Install AUR Apps (SEQUENTIAL + RETRY) ---
-    if [ ${#AUR_APPS[@]} -gt 0 ]; then
-        log "Phase 2: Installing AUR Packages (Sequential)..."
-        log "Hint: Use Ctrl+C to skip a specific package download step."
-
-        for aur_pkg in "${AUR_APPS[@]}"; do
-            if pacman -Qi "$aur_pkg" &>/dev/null; then
-                log "Skipping '$aur_pkg' (Already installed)."
-                continue
-            fi
-            
-            log "Installing AUR: $aur_pkg ..."
-            install_success=false
-            max_retries=2
-            
-            for (( i=0; i<=max_retries; i++ )); do
-                if [ $i -gt 0 ]; then
-                    warn "Retry $i/$max_retries for '$aur_pkg' in 3 seconds..."
-                    sleep 3
-                fi
-                
-                runuser -u "$TARGET_USER" -- yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$aur_pkg"
-                EXIT_CODE=$?
-
-                # Handle Ctrl+C skip
-                if [ $EXIT_CODE -eq 130 ]; then
-                    warn "Skipped '$aur_pkg' by user request (Ctrl+C)."
-                    break # Skip retries for this package
-                fi
-
-                if verify_installation "$aur_pkg"; then
-                    install_success=true
-                    success "Installed $aur_pkg"
-                    break
-                else
-                    warn "Attempt $((i+1)) failed for $aur_pkg"
-                fi
-            done
-
-            if [ "$install_success" = false ] && [ $EXIT_CODE -ne 130 ]; then
-                # Trigger critical failure if not skipped by user
-                critical_failure_handler "$aur_pkg (AUR)"
-            fi
-        done
-    fi
+    install_optional_pkgs "${SELECTED_APPS[@]}"
 
 else
     warn "kde-applist.txt not found."
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Dotfiles Deployment
+# 3. Dotfiles Deployment
 # ------------------------------------------------------------------------------
-section "Step 4/5" "KDE Config Deployment"
+section "Step 3/4" "KDE Config Deployment"
 
 DOTFILES_SOURCE="$PARENT_DIR/kde-dotfiles"
 
 if [ -d "$DOTFILES_SOURCE" ]; then
     log "Deploying KDE configurations..."
     
-    # 1. Backup Existing .config
-    BACKUP_NAME="config_backup_kde_$(date +%s).tar.gz"
-    if [ -d "$HOME_DIR/.config" ]; then
-        log "Backing up ~/.config to $BACKUP_NAME..."
-        exe runuser -u "$TARGET_USER" -- tar -czf "$HOME_DIR/$BACKUP_NAME" -C "$HOME_DIR" .config
-    fi
-    
-    # 2. Explicitly Copy .config and .local
-    
-    # --- Process .config ---
-    if [ -d "$DOTFILES_SOURCE/.config" ]; then
-        log "Merging .config..."
-        if [ ! -d "$HOME_DIR/.config" ]; then mkdir -p "$HOME_DIR/.config"; fi
-        
-        exe cp -rf "$DOTFILES_SOURCE/.config/"* "$HOME_DIR/.config/" 2>/dev/null || true
-        exe cp -rf "$DOTFILES_SOURCE/.config/." "$HOME_DIR/.config/" 2>/dev/null || true
-        
-        log "Fixing permissions for .config..."
-        exe chown -R "$TARGET_USER" "$HOME_DIR/.config"
-    fi
-
-    # --- Process .local ---
-    if [ -d "$DOTFILES_SOURCE/.local" ]; then
-        log "Merging .local..."
-        if [ ! -d "$HOME_DIR/.local" ]; then mkdir -p "$HOME_DIR/.local"; fi
-        
-        exe cp -rf "$DOTFILES_SOURCE/.local/"* "$HOME_DIR/.local/" 2>/dev/null || true
-        exe cp -rf "$DOTFILES_SOURCE/.local/." "$HOME_DIR/.local/" 2>/dev/null || true
-        log "Fixing permissions for .local..."
-        exe chown -R "$TARGET_USER" "$HOME_DIR/.local"
-        
-    fi
-    
-    success "KDE Dotfiles applied and permissions fixed."
+    # 内容不同的旧文件由 force_copy 备份到 ~/shorin-backup-<时间>
+    force_copy "$DOTFILES_SOURCE/." "$HOME_DIR"
+    success "KDE Dotfiles applied."
 else
     warn "Folder 'kde-dotfiles' not found in repo. Skipping config."
 fi
 
 # ------------------------------------------------------------------------------
-# 4.5 Deploy Resource Files (README)
+# 3.5 Deploy Resource Files (README)
 # ------------------------------------------------------------------------------
 log "Deploying desktop resources..."
 
 SOURCE_README="$PARENT_DIR/resources/必看-KDE使用方法.md"
-DESKTOP_DIR="$HOME_DIR/Desktop"
-
-if [ ! -d "$DESKTOP_DIR" ]; then
-    exe runuser -u "$TARGET_USER" -- mkdir -p "$DESKTOP_DIR"
-fi
 
 if [ -f "$SOURCE_README" ]; then
     log "Copying 必看-KDE使用方法.md..."
-    exe cp "$SOURCE_README" "$DESKTOP_DIR/"
-    exe chown "$TARGET_USER" "$DESKTOP_DIR/必看-KDE使用方法.md"
+    force_copy "$SOURCE_README" "$HOME_DIR/Desktop"
     success "Readme deployed."
 else
     warn "resources/必看-KDE使用方法.md not found."
 fi
 
 # ------------------------------------------------------------------------------
-# 5. Enable Display Manager (SDDM)
+# 4. Enable Display Manager (Plasma Login Manager)
 # ------------------------------------------------------------------------------
-section "Step 5/5" "Enable Display Manager"
+section "Step 4/4" "Enable Display Manager"
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
-    systemctl enable plasmalogin
+    # --force：旧登录管理器卸载后可能留下失效的 display-manager.service 链接，不加会启用失败
+    if ! exe systemctl enable --force plasmalogin; then
+        error "Failed to enable plasmalogin. The system would boot to a TTY."
+        exit 1
+    fi
 fi
 
 # === 隐藏多余的 Desktop 图标 ===
 section "Config" "Hiding useless .desktop files"
 log "Hiding useless .desktop files"
 run_hide_desktop_file
-as_user shorin link
-as_user litemiyu shellhook install --shell fish --replace
-# ------------------------------------------------------------------------------
-# Cleanup
-# ------------------------------------------------------------------------------
-section "Cleanup" "Restoring State"
-rm -f "$SUDO_TEMP_FILE"
-success "Done."
+# 这两个包可以在上面的菜单里取消勾选
+if command -v shorin >/dev/null; then
+    as_user shorin link
+fi
+if command -v litemiyu >/dev/null; then
+    as_user litemiyu shellhook install --shell fish --replace
+fi
 
-log "Module 06 completed."
+log "Module 04b completed."

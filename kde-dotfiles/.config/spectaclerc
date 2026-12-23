@@ -1,6 +1,7 @@
 [General]
 autoSaveImage=true
 clipboardGroup=PostScreenshotCopyImage
+ocrLanguages=chi_sim,eng
 
 [ImageSave]
 translatedScreenshotsFolder=屏幕截图
