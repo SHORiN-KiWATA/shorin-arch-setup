@@ -222,7 +222,7 @@ if [ ${#FLATPAK_APPS[@]} -gt 0 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Environment & Additional Configs (Virt/Wine/Steam/LazyVim)
+# 4. Environment & Additional Configs (Virt/LazyVim)
 # ------------------------------------------------------------------------------
 section "Post-Install" "System & App Tweaks"
 
@@ -248,51 +248,6 @@ if pacman -Qi virt-manager &>/dev/null && ! systemd-detect-virt -q; then
   else
     error "Virtualization setup is incomplete. See the failed command above."
     FAILED_PACKAGES+=("virt-manager (QEMU/KVM setup)")
-  fi
-fi
-
-# --- [NEW] Wine Configuration & Fonts ---
-if command -v wine &>/dev/null; then
-  info_kv "Config" "Wine detected"
-  
-  # 1. 安装 Gecko 和 Mono
-  log "Ensuring Wine Gecko/Mono are installed..."
-  exe pacman -S --noconfirm --needed wine-gecko wine-mono
-
-  # 2. 初始化 Wine (使用 wineboot -u 在后台运行，不弹窗)
-  WINE_PREFIX="$HOME_DIR/.wine"
-  if [ ! -d "$WINE_PREFIX" ]; then
-    log "Initializing wine prefix (This may take a minute)..."
-    # WINEDLLOVERRIDES prohibits popups
-    as_user env WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -u
-    # Wait for completion
-    as_user wineserver -w
-  else
-    log "Wine prefix already exists."
-  fi
-
-  # 3. 复制字体
-  FONT_SRC="$PARENT_DIR/resources/windows-sim-fonts"
-  FONT_DEST="$WINE_PREFIX/drive_c/windows/Fonts"
-
-  if [ -d "$FONT_SRC" ]; then
-    log "Copying Windows fonts from resources..."
-    
-    # 1. 确保目标目录存在 (以用户身份创建)
-    if [ ! -d "$FONT_DEST" ]; then
-        as_user mkdir -p "$FONT_DEST"
-    fi
-
-    # 2. 执行复制 (关键修改：直接以目标用户身份复制，而不是 Root 复制后再 Chown)
-    # 使用 cp -rT 确保目录内容合并，而不是把源目录本身拷进去
-    # 注意：这里假设 as_user 能够接受命令参数。如果 as_user 只是简单的 su/sudo 封装：
-    if sudo -u "$TARGET_USER" cp -rf "$FONT_SRC"/. "$FONT_DEST/"; then
-        success "Fonts copied successfully."
-    else
-        error "Failed to copy fonts."
-    fi
-  else
-    warn "Resources font directory not found at: $FONT_SRC"
   fi
 fi
 
