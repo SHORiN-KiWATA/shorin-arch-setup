@@ -477,7 +477,7 @@ install_optional_pkgs() {
         done
     fi
 
-    # 不看 yay 的返回值：它会跳过不存在的包名并返回 0
+    # 直接看还缺哪些，不看 yay 的返回值：只要有一个包名不存在，它就返回失败，而且这一批都不装
     mapfile -t missing < <(pacman -T "${missing[@]}")
     if [ ${#missing[@]} -gt 0 ]; then
         warn "Could not install: ${missing[*]}. To install them later, run: yay -S ${missing[*]}"
