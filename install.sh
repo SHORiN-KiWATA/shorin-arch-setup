@@ -320,10 +320,13 @@ CURRENT_STEP=0
 section "Pre-Flight" "Mirrorlist Optimization"
 
 # MirrorZ (mirrors.cernet.edu.cn) redirects every request to a suitable China
-# mirror, so in mainland China this one line is enough and never needs refreshing
-# (mirror-update and sysup leave it alone). No fallbacks: if the chosen method
-# fails, the existing mirrorlist is kept.
-CERNET_SERVER='Server = https://mirrors.cernet.edu.cn/archlinux/$repo/os/$arch'
+# mirror, so in mainland China this list never needs refreshing (mirror-update and
+# sysup leave it alone). It can redirect to a mirror that does not answer. pacman
+# then continues with USTC and TUNA.
+# If the chosen method fails, the existing mirrorlist is kept.
+CHINA_SERVERS='Server = https://mirrors.cernet.edu.cn/archlinux/$repo/os/$arch
+Server = https://mirrors.ustc.edu.cn/archlinux/$repo/os/$arch
+Server = https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch'
 
 if grep -q "^REFLECTOR_DONE$" "$STATE_FILE"; then
     echo -e "   ${H_GREEN}✔${NC} Mirrorlist previously optimized."
@@ -342,7 +345,7 @@ else
             choice=${choice:-Y}
 
             if [[ ! "$choice" =~ ^[Nn]$ ]]; then
-                if printf '# MirrorZ (mirrors.cernet.edu.cn)\n%s\n' "$CERNET_SERVER" > /etc/pacman.d/mirrorlist; then
+                if printf '# MirrorZ (mirrors.cernet.edu.cn), then USTC and TUNA as fallbacks\n%s\n' "$CHINA_SERVERS" > /etc/pacman.d/mirrorlist; then
                     success "Mirrorlist set to MirrorZ."
                     MIRROR_DONE=1
                 else
@@ -371,6 +374,10 @@ else
                     info_kv "Country" "$COUNTRY_CODE" "(Auto-detected)"
                     log "Running Reflector for $COUNTRY_CODE..."
                     if exe reflector $REFLECTOR_ARGS -c "$COUNTRY_CODE"; then
+                        # A mirror can have the new databases before the new packages. The others are
+                        # older then, so all of them answer 404. The official mirror has everything.
+                        grep -qE '^Server.*geo\.mirror\.pkgbuild\.com' /etc/pacman.d/mirrorlist ||
+                            echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' >> /etc/pacman.d/mirrorlist
                         success "Mirrors updated."
                         MIRROR_DONE=1
                     else
