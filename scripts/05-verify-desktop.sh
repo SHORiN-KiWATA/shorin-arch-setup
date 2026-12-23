@@ -11,8 +11,6 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-utils.sh"
 
-VERIFY_LIST="/tmp/shorin_install_verify.list"
-
 section "Verification" "Auditing System State"
 
 # ==============================================================================

@@ -272,7 +272,6 @@ if [ ! -f "$STATE_FILE" ]; then touch "$STATE_FILE"; fi
 
 # The desktop module writes this list for 05-verify-desktop.sh. One left by an earlier
 # run may belong to another desktop and would fail the check.
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 log "Initializing installer sequence..."
