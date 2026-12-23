@@ -198,31 +198,13 @@ DOTFILES_SOURCE="$PARENT_DIR/kde-dotfiles"
 if [ -d "$DOTFILES_SOURCE" ]; then
     log "Deploying KDE configurations..."
     
-    # 1. Backup Existing Configs
-    BACKUP_NAME="config_backup_kde_$(date +%s).tar.gz"
-    BACKUP_ITEMS=()
-    for item in .config .vimrc .gtkrc-2.0; do
-        [ -e "$HOME_DIR/$item" ] && BACKUP_ITEMS+=("$item")
-    done
-    if [ ${#BACKUP_ITEMS[@]} -gt 0 ]; then
-        log "Backing up ${BACKUP_ITEMS[*]} to $BACKUP_NAME..."
-        exe runuser -u "$TARGET_USER" -- tar -czf "$HOME_DIR/$BACKUP_NAME" -C "$HOME_DIR" "${BACKUP_ITEMS[@]}"
-    fi
-    
-    # 2. Copy Dotfiles
-    # Replace symlinked files instead of writing through them: the backup above
-    # only stores the link, not the file it points to.
-    log "Merging dotfiles into $HOME_DIR..."
-    if ! exe cp -r --remove-destination "$DOTFILES_SOURCE/." "$HOME_DIR/"; then
+    # 内容不同的旧文件由 force_copy 备份到 ~/shorin-backup-<时间>
+    if ! force_copy "$DOTFILES_SOURCE/." "$HOME_DIR"; then
         error "Failed to deploy KDE dotfiles."
         exit 1
     fi
-
-    log "Fixing permissions..."
-    exe chown "$TARGET_USER:" "$HOME_DIR/.vimrc" "$HOME_DIR/.gtkrc-2.0"
-    exe chown -R "$TARGET_USER:" "$HOME_DIR/.config" "$HOME_DIR/.local"
     
-    success "KDE Dotfiles applied and permissions fixed."
+    success "KDE Dotfiles applied."
 else
     warn "Folder 'kde-dotfiles' not found in repo. Skipping config."
 fi
@@ -233,17 +215,14 @@ fi
 log "Deploying desktop resources..."
 
 SOURCE_README="$PARENT_DIR/resources/必看-KDE使用方法.md"
-DESKTOP_DIR="$HOME_DIR/Desktop"
-
-if [ ! -d "$DESKTOP_DIR" ]; then
-    exe runuser -u "$TARGET_USER" -- mkdir -p "$DESKTOP_DIR"
-fi
 
 if [ -f "$SOURCE_README" ]; then
     log "Copying 必看-KDE使用方法.md..."
-    exe cp "$SOURCE_README" "$DESKTOP_DIR/"
-    exe chown "$TARGET_USER" "$DESKTOP_DIR/必看-KDE使用方法.md"
-    success "Readme deployed."
+    if force_copy "$SOURCE_README" "$HOME_DIR/Desktop"; then
+        success "Readme deployed."
+    else
+        warn "Could not copy 必看-KDE使用方法.md to the desktop."
+    fi
 else
     warn "resources/必看-KDE使用方法.md not found."
 fi
