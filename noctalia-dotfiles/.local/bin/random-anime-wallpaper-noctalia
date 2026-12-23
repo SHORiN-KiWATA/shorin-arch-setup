@@ -18,7 +18,7 @@ set -euo pipefail
 #   -h: 显示帮助信息
 # 
 # 依赖:
-#   curl, file, notify-send, ImageMagick (magick 或 convert), qs (noctalia wrapper)
+#   curl, file, notify-send, ImageMagick (magick 或 convert), noctalia
 # =============================================================================
 
 # ================= 默认配置 =================
@@ -135,10 +135,10 @@ fi
 # 转换成功，清理原始临时文件
 rm -f "$RAW_PATH"
 
-# --- 3. 应用模块 (noctalia ipc call) ---
+# --- 3. 应用模块 (noctalia msg) ---
 
-# 使用 qs 包装器调用 noctalia-shell 的 ipc，并将 monitor 参数设为 all
-qs -c noctalia-shell ipc call wallpaper set "$FINAL_PATH" all
+# 不指定显示器时应用到所有显示器
+noctalia msg wallpaper-set "$FINAL_PATH"
 
 # --- 4. 钩子与清理 ---
 (

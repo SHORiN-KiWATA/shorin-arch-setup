@@ -1,0 +1,245 @@
+# Noctalia 的设置。文档：https://docs.noctalia.dev
+# 在设置窗口（Super+F2）里改的内容存在 ~/.local/state/noctalia/settings.toml，优先于这个文件。
+
+[shell]
+setup_wizard_enabled = false
+avatar_path = "~/.face"
+clipboard_auto_paste = "off"
+
+[shell.shadow]
+direction = "down_right"
+
+[shell.panel]
+session_placement = "floating"
+session_position = "center"
+open_near_click_control_center = true
+
+[shell.launcher]
+layout = "simple"
+search_position = "top"
+
+# 电源菜单，按数字键选择，倒计时 10 秒后执行，再按一次立即执行
+[[shell.session.actions]]
+action = "lock"
+shortcut = "1"
+countdown_seconds = 10
+
+[[shell.session.actions]]
+action = "suspend"
+shortcut = "2"
+countdown_seconds = 10
+
+[[shell.session.actions]]
+action = "command"
+command = "systemctl hibernate"
+label = "休眠"
+glyph = "hibernate"
+shortcut = "3"
+countdown_seconds = 10
+
+[[shell.session.actions]]
+action = "reboot"
+shortcut = "4"
+countdown_seconds = 10
+
+[[shell.session.actions]]
+action = "logout"
+shortcut = "5"
+countdown_seconds = 10
+
+[[shell.session.actions]]
+action = "shutdown"
+variant = "destructive"
+shortcut = "6"
+countdown_seconds = 10
+
+[[shell.session.actions]]
+action = "reboot_uefi"
+shortcut = "7"
+countdown_seconds = 10
+
+# ==================== 壁纸和配色 ====================
+
+[wallpaper]
+directory = "~/Pictures/Wallpapers"
+transition = ["fade", "disc", "stripes", "wipe", "pixel", "honeycomb"]
+edge_smoothness = 0.05
+transition_on_startup = true
+
+[wallpaper.automation]
+# 随机切换壁纸时包含子目录
+recursive = true
+
+# niri 总览界面的背景，在 niri/windowrules.kdl 里放进 backdrop
+[backdrop]
+enabled = true
+blur_intensity = 0.4
+tint_intensity = 0.6
+
+[hooks]
+# 开机时自动随机更换一次壁纸
+started = "noctalia msg wallpaper-random"
+
+[theme]
+source = "wallpaper"
+wallpaper_scheme = "m3-tonal-spot"
+
+[theme.templates]
+builtin_ids = ["niri", "kitty", "btop", "cava", "gtk3", "gtk4"]
+
+[theme.templates.user.fuzzel]
+input_path = "templates/fuzzel.ini"
+output_path = "~/.config/fuzzel/themes/noctalia"
+
+# Firefox 的 pywalfox 扩展从 Noctalia 读取颜色，不需要安装 pywalfox 软件包
+[theme.templates.user.pywalfox]
+input_path = "templates/pywalfox-colors.json"
+output_path = "~/.cache/wal/colors.json"
+post_action = "firefox-theme"
+
+[theme.templates.user.fcitx5]
+input_path = "templates/fcitx5-theme.conf"
+output_path = "~/.local/share/fcitx5/themes/Matugen/theme.conf"
+# 只让正在运行的 fcitx5 重新加载主题。不要用 fcitx5 -r：新开的实例会被 niri 拒绝(输入法卡死)；
+# --auto-start=no 避免 fcitx5 还没启动时被 dbus 拉起第二个实例，这时命令会失败，忽略即可
+post_hook = "busctl --user --auto-start=no call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
+
+[theme.templates.user.starship]
+input_path = "templates/starship-colors.toml"
+output_path = "~/.config/starship.toml"
+
+[theme.templates.user.gtk-folder]
+input_path = "templates/gtk-folder/recolor.sh"
+output_path = "~/.cache/matugen/recoloricons.sh"
+post_hook = "bash ~/.cache/matugen/recoloricons.sh"
+
+[theme.templates.user.fastfetch]
+input_path = "templates/fastfetch-config.jsonc"
+output_path = "~/.config/fastfetch/config.jsonc"
+
+# ==================== 锁屏、通知和声音 ====================
+
+[lockscreen]
+blur_intensity = 0.0
+tint_intensity = 0.0
+transition = []
+
+[notification]
+keep_dismissed_in_history = false
+
+[osd]
+position = "top_right"
+hide_delay_ms = 2000
+
+[osd.kinds]
+lock_keys = false
+media = false
+
+[audio]
+enable_sounds = false
+
+[brightness]
+minimum_brightness = 0.01
+
+[bluetooth]
+connect_when_enabled = true
+
+[battery]
+warning_threshold = 20
+
+[location]
+address = "Tokyo"
+
+[plugins]
+auto_update = "none"
+
+# ==================== 任务栏 ====================
+
+[bar.default]
+background_opacity = 0.93
+margin_ends = 0
+capsule = true
+start = ["launcher", "clock", "group:sysmon", "active_window", "media"]
+center = ["workspaces"]
+end = ["tray", "notifications", "battery", "volume", "brightness", "control-center"]
+
+[[bar.default.capsule_group]]
+id = "sysmon"
+members = ["cpu", "temp", "ram"]
+
+[widget.launcher]
+glyph = "rocket"
+
+[widget.clock]
+format = "{:%H:%M %a, %b %d}"
+tooltip_format = "{:%H:%M %a, %b %d}"
+
+[widget.cpu]
+show_value = false
+
+[widget.temp]
+show_value = false
+
+[widget.ram]
+show_value = false
+
+[widget.active_window]
+min_length = 0
+max_length = 145
+title_scroll = "on_hover"
+
+[widget.media]
+min_length = 0
+max_length = 145
+title_scroll = "on_hover"
+artist_first = true
+show_progress = true
+hide_when_no_media = true
+
+[widget.workspaces]
+font_weight = 700
+labels_only_when_occupied = true
+max_label_chars = 2
+
+[widget.tray]
+drawer = true
+hide_passive = false
+pinned = ["Fcitx"]
+
+[widget.battery]
+display_mode = "graphic"
+show_label = false
+
+[widget.volume]
+peek = true
+
+[widget.brightness]
+peek = true
+
+# ==================== 控制中心和程序坞 ====================
+
+[[control_center.shortcuts]]
+type = "wifi"
+
+[[control_center.shortcuts]]
+type = "bluetooth"
+
+[[control_center.shortcuts]]
+type = "wallpaper"
+
+[[control_center.shortcuts]]
+type = "notification"
+
+[[control_center.shortcuts]]
+type = "caffeine"
+
+[[control_center.shortcuts]]
+type = "nightlight"
+
+# 鼠标移到屏幕底边时出现
+[dock]
+enabled = true
+auto_hide = true
+reserve_space = false
+margin_edge = 13
+background_opacity = 1.0

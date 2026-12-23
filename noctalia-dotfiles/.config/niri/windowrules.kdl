@@ -15,7 +15,7 @@ window-rule {
 }
 // Set the overview wallpaper on the backdrop.
 layer-rule {
-  match namespace="^noctalia-overview*"
+  match namespace="^noctalia-backdrop"
   place-within-backdrop true
 }
 // 以浮动模式打开imv（一个轻量化图片预览程序）且不自动聚焦
@@ -177,10 +177,12 @@ window-rule {
     match app-id="zoom"
     open-floating true
 }
-// Open dms windows as floating by default
+// Noctalia 的设置窗口
 window-rule {
-    match app-id=r#"org.quickshell$"#
+    match app-id="dev.noctalia.Noctalia"
     open-floating true
+    default-column-width { fixed 1080; }
+    default-window-height { fixed 920; }
 }
 
 // steam好友弹窗修复
