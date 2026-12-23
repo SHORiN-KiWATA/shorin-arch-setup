@@ -164,7 +164,9 @@ if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
     as_user mkdir -p "$HOME_DIR/Templates"
     as_user touch "$HOME_DIR/Templates/new"
     as_user touch "$HOME_DIR/Templates/new.sh"
-    as_user bash -c "echo '#!/bin/bash' >> '$HOME_DIR/Templates/new.sh'"
+    if ! grep -q '^#!' "$HOME_DIR/Templates/new.sh"; then
+        as_user bash -c "echo '#!/bin/bash' >> '$HOME_DIR/Templates/new.sh'"
+    fi
     chown -R "$TARGET_USER:" "$HOME_DIR/Templates"
     
     configure_nautilus_user
