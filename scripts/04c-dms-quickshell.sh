@@ -145,15 +145,21 @@ if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
     FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exec file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow rime-wanxiang-gram-zh-hans"
     echo "$FM_PKGS" >> "$VERIFY_LIST"
     exe as_user paru -S --noconfirm --needed $FM_PKGS
-    # 默认终端处理
-    if ! grep -q "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
-        echo 'kitty.desktop' >> "$HOME_DIR/.config/xdg-terminals.list"
+    # 默认终端处理：用户在 DMS 安装器里选的终端记录在 90-dms.conf
+    DMS_TERMINAL=$(sed -n 's/^TERMINAL=//p' "$HOME_DIR/.config/environment.d/90-dms.conf")
+    case "$DMS_TERMINAL" in
+        ghostty) DMS_TERMINAL_DESKTOP="com.mitchellh.ghostty.desktop" ;;
+        alacritty) DMS_TERMINAL_DESKTOP="Alacritty.desktop" ;;
+        *) DMS_TERMINAL="kitty"; DMS_TERMINAL_DESKTOP="kitty.desktop" ;;
+    esac
+    if ! grep -qs "$DMS_TERMINAL_DESKTOP" "$HOME_DIR/.config/xdg-terminals.list"; then
+        echo "$DMS_TERMINAL_DESKTOP" | as_user tee -a "$HOME_DIR/.config/xdg-terminals.list" >/dev/null
     fi
     
     # if [ ! -f /usr/local/bin/gnome-terminal ] || [ -L /usr/local/bin/gnome-terminal ]; then
     #   exe ln -sf /usr/bin/kitty /usr/local/bin/gnome-terminal
     # fi
-    sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
+    sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal "$DMS_TERMINAL"
     
     as_user mkdir -p "$HOME_DIR/Templates"
     as_user touch "$HOME_DIR/Templates/new"
