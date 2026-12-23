@@ -78,7 +78,8 @@ section "Step 3/8" "Input Method (Fcitx5)"
 if ! exe as_user yay -S --noconfirm --ask 4 --needed fcitx5-shorin-patched-git; then
     warn "Could not install the patched fcitx5, so the official one is used. To replace it later, run: yay -S fcitx5-shorin-patched-git"
 fi
-FCITX_PKGS="fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git"
+# 桌面配置里的方案列表有 wubi86。缺少列表里的方案时，Rime 把整次部署算作失败
+FCITX_PKGS="fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git rime-wubi"
 if exe as_user yay -S --noconfirm --ask 4 --needed $FCITX_PKGS; then
     success "Fcitx5 installed."
 else
