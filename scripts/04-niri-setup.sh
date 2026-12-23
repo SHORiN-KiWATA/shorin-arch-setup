@@ -63,9 +63,12 @@ fi
 EXTRA_PKGS="yazi"
 echo "$EXTRA_PKGS" >> "$VERIFY_LIST"
 
-log "Installing $EXTRA_PKGS..."
-if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$EXTRA_PKGS"; then
-    critical_failure_handler "Failed to install $EXTRA_PKGS"
+# 装着 yazi-git 时不再装，两者冲突
+if ! pacman -T "$EXTRA_PKGS" >/dev/null; then
+    log "Installing $EXTRA_PKGS..."
+    if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$EXTRA_PKGS"; then
+        critical_failure_handler "Failed to install $EXTRA_PKGS"
+    fi
 fi
 
 # 3. 调用 CLI 脚本完成初始化
