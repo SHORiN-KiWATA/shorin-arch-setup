@@ -140,6 +140,7 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     
     log "Executing End4 installer as user ($TARGET_USER)..."
     log "NOTE: The installer runs unattended. If a step fails, press Enter to retry it, or type e to exit. You may have to type e twice."
+    log "NOTE: If you pressed Ctrl+C, always type e. A retry is undone at the end, even if it succeeds."
     
     # 上游要用 gsettings 写字体和深色模式，还要启用 ydotool 用户服务，都需要目标用户的会话总线。
     # 从 root 运行时没有这条总线，gsettings 只打印警告就结束，设置不会保存，所以先启动目标用户的 systemd 实例。
