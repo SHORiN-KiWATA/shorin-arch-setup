@@ -119,8 +119,9 @@ force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
 # ==============================================================================
 section "config" "file manager"
 
-# Caelestia installs thunar itself, but not the packages for thumbnails, archives and network shares
-install_desktop_pkgs thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome
+# Caelestia installs thunar, gnome-keyring and polkit-gnome itself, but not the packages for thumbnails,
+# archives and network shares. The desktop works without them.
+install_optional_pkgs tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin
 
 # ==============================================================================
 #  language & input method
