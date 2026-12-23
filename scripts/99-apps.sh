@@ -20,9 +20,6 @@ if ! command -v fzf &> /dev/null; then
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
 
-# Until the installation starts, Ctrl+C skips this whole module.
-trap 'echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping Common Apps...${NC}"; exit 0' INT
-
 # ------------------------------------------------------------------------------
 # 0. Identify Target User & Helper
 # ------------------------------------------------------------------------------
@@ -55,13 +52,11 @@ INSTALL_LAZYVIM=false
 
 if [ ! -f "$LIST_FILE" ]; then
     warn "File $LIST_FILENAME not found. Skipping."
-    trap - INT
     exit 0
 fi
 
 if ! grep -q -vE "^\s*#|^\s*$" "$LIST_FILE"; then
     warn "App list is empty. Skipping."
-    trap - INT
     exit 0
 fi
 
@@ -121,7 +116,6 @@ else
         
         if [ -z "$SELECTED_RAW" ]; then
             log "Skipping application installation (User cancelled selection in FZF)."
-            trap - INT
             exit 0
         fi
     fi
@@ -158,10 +152,6 @@ info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 # 3. Install Applications
 # ------------------------------------------------------------------------------
 
-# From here on, Ctrl+C only skips the current step.
-INTERRUPTED=false
-trap 'INTERRUPTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
-
 grant_temp_sudo
 
 # --- A. Install Repo/AUR Apps (BATCH + RETRY) ---
@@ -180,11 +170,9 @@ if [ ${#APPS[@]} -gt 0 ]; then
     if [ ${#APP_QUEUE[@]} -gt 0 ]; then
         info_kv "Installing" "${#APP_QUEUE[@]} packages via Pacman/Yay"
 
-        INTERRUPTED=false
         if ! exe as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None "${APP_QUEUE[@]}"; then
             warn "Batch installation reported errors."
         fi
-        [ "$INTERRUPTED" = true ] && wait_for_pacman
 
         # yay's exit code is not enough: it skips targets that do not exist and still
         # returns 0, and one failed AUR package makes it fail although the rest got
@@ -196,14 +184,12 @@ if [ ${#APPS[@]} -gt 0 ]; then
 
         # Retry one by one. Finish the system upgrade first: installing new packages on
         # a system that is not upgraded is a partial upgrade.
-        if [ ${#MISSING[@]} -gt 0 ] && [ "$INTERRUPTED" = false ]; then
+        if [ ${#MISSING[@]} -gt 0 ]; then
             if exe pacman -Su --noconfirm; then
                 for pkg in "${MISSING[@]}"; do
-                    [ "$INTERRUPTED" = true ] && break
                     warn "'$pkg' is not installed. Retrying..."
                     exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
                 done
-                [ "$INTERRUPTED" = true ] && wait_for_pacman
             else
                 warn "The system upgrade failed. Not retrying the missing packages."
             fi
@@ -367,8 +353,5 @@ if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then
 else
     success "All scheduled applications processed successfully."
 fi
-
-# Reset Trap
-trap - INT
 
 log "Module 99-apps completed."
