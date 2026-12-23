@@ -66,6 +66,15 @@ fastfetch：系统信息显示工具
 【剪贴板同步】
 为了解决qq以wayland运行时剪贴板与系统不互通（右键复制、粘贴图片和文件无效）、无法屏幕共享的问题，我自制了linuxqq-wayland-fix，已经预装。从应用菜单的「QQ（Wayland修复版）」打开qq即可。如果遇到异常，可以运行 linuxqq-wayland-fix --doctor 自检，或者到我的github仓库提交一下bug：https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix
 
+【文件管理器】
+Thunar 的右键菜单里，有几项操作只在用得上的时候显示。这个功能由我自制的 Thunar 插件 thunar-smart-actions 提供，已经预装。
+粘贴为链接：剪贴板里有复制的文件时显示，快捷键是 ctrl+shift+V
+粘贴图片：剪贴板里有图片时显示，快捷键是 ctrl+alt+V
+在此处打开 VSCode：安装了 VSCode 时显示
+如果想添加自己的操作，把脚本放进 ~/.config/Thunar/actions/ 并给它执行权限即可，写法可以看插件的说明：https://github.com/SHORiN-KiWATA/thunar-smart-actions
+
+Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 adw-gtk3-dark 主题。如果用 nwg-look 换成其他主题以后侧栏看不清，删除这个文件，再重新打开 Thunar 即可。
+
 【运行Windows软件】
 >https://github.com/SHORiN-KiWATA/proton-wrapper
 此功能由 `shorin-proton-wrapper-git` AUR包提供。双击 .exe 文件会自动用“运行Windows软件”打开，会自动使用 DW-Proton 在 ~/.proton 目录初始化运行环境。如果用“设置Windows软件运行环境”打开的话可以进行各种自定义设置，如运行器、MangoHud 屏显（帧数、硬件占用之类的）、GameScope（在如果遇到窗口异常、交互异常的话可以尝试用 GameScope 打开）等。如果 DW-Proton 无法运行软件，可以试试用 GE-Proton，如果连 GE-Proton 也不行，别的大概率也不行，建议从环境变量、运行参数入手解决问题，或者尝试兼容层以外的运行方案。

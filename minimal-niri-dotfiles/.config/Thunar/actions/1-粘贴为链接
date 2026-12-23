@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# Clipboard: text/uri-list
+# 为剪贴板里的每个文件，在当前文件夹里创建一个链接。
+import os, subprocess, sys, urllib.parse
+
+folder = sys.argv[1]
+uris = subprocess.run(["wl-paste", "-t", "text/uri-list"], capture_output=True, text=True).stdout
+
+for line in uris.splitlines():
+    src = urllib.parse.unquote(line.strip()).replace("file://", "")
+    if not src or not os.path.exists(src):
+        continue
+    name = os.path.basename(src)
+    root, ext = os.path.splitext(name)
+    target = os.path.join(folder, name)
+    counter = 1
+    while os.path.lexists(target):  # 有同名的，就叫“文件名 (1).后缀”
+        target = os.path.join(folder, f"{root} ({counter}){ext}")
+        counter += 1
+    os.symlink(src, target)

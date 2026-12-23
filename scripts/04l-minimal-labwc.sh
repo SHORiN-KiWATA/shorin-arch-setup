@@ -84,6 +84,17 @@ fi
 section "Minimal Labwc" "Tools"
 TOOLS_PKGS=(linuxqq-wayland-fix imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode shorin-proton-wrapper-git)
 install_desktop_pkgs "${TOOLS_PKGS[@]}"
+install_optional_pkgs thunar-smart-actions-git
+
+# --- GTK 主题 ---
+# 用户自己设置过主题时不改。Thunar 的样式用到 adw-gtk3 才有的颜色，在其他主题下侧栏会看不清，所以只给 adw-gtk3 用
+if [[ -z "$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)$(as_user dconf read /org/gnome/desktop/interface/color-scheme)" ]]; then
+    as_user dbus-run-session gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark
+    as_user dbus-run-session gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+fi
+if [[ "$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)" == *adw-gtk3* ]]; then
+    force_copy "$PARENT_DIR/resources/minimal-gtk-3.0/." "$HOME_DIR/.config/gtk-3.0"
+fi
 
 as_user shorin link || exit 1
 
