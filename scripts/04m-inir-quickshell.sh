@@ -47,10 +47,15 @@ cleanup() {
         log "Disabling SDDM enabled by the iNiR installer..."
         exe systemctl disable sddm.service
     fi
-    # setup 还没有写入自己的 niri 配置就停下时，把用户原来的移回去
+    # setup 还没有写入自己的 niri 配置就停下时，把用户原来的移回去，面板也恢复成原来的。
+    # setup 在写入配置之前就启用了 inir.service，留着会和原来的面板同时出现。
     if [[ -n "$NIRI_BACKUP_DIR" && ! -e "$NIRI_CONFIG_DIR" ]]; then
-        log "Restoring your previous niri config..."
+        log "Restoring your previous niri config and panel..."
         exe as_user mv "$NIRI_BACKUP_DIR/niri" "$NIRI_CONFIG_DIR"
+        rm -f "$NIRI_WANTS_DIR/inir.service"
+        if [[ -n "$DMS_SERVICE" ]]; then
+            exe as_user ln -s "$DMS_SERVICE" "$NIRI_WANTS_DIR/dms.service"
+        fi
     fi
 }
 trap cleanup EXIT
@@ -78,7 +83,9 @@ fi
 # config.kdl 就不会换成自己的，结果没有 iNiR 的快捷键；它要换的时候，又会删掉目录里的其他文件。
 # 现在用的就是 iNiR 时两样都不动，这样更新失败时，原来的桌面还能用。
 NIRI_CONFIG_DIR="$HOME_DIR/.config/niri"
+NIRI_WANTS_DIR="$HOME_DIR/.config/systemd/user/niri.service.wants"
 if ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CONFIG_DIR/config.kdl"; then
+    DMS_SERVICE=$(readlink "$NIRI_WANTS_DIR/dms.service")
     disable_panel_services
     if [[ -e "$NIRI_CONFIG_DIR" ]]; then
         NIRI_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config"
@@ -110,7 +117,7 @@ if ! command -v niri &>/dev/null; then
     exit 1
 fi
 
-if [[ ! -e "$HOME_DIR/.config/systemd/user/niri.service.wants/inir.service" ]]; then
+if [[ ! -e "$NIRI_WANTS_DIR/inir.service" ]]; then
     error "inir.service is not enabled for niri, so iNiR would not start after login."
     exit 1
 fi
