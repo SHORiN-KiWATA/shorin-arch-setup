@@ -160,18 +160,11 @@ done <<< "$SELECTED_RAW"
 info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 
 # ------------------------------------------------------------------------------
-#[SETUP] GLOBAL SUDO CONFIGURATION
-# ------------------------------------------------------------------------------
-if [ ${#APPS[@]} -gt 0 ]; then
-    log "Configuring temporary NOPASSWD for installation..."
-    SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_apps"
-    echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-    chmod 440 "$SUDO_TEMP_FILE"
-fi
-
-# ------------------------------------------------------------------------------
 # 3. Install Applications
 # ------------------------------------------------------------------------------
+
+# yay and makepkg only use sudo to run pacman, which 02a-user.sh already allows
+# without a password (/etc/sudoers.d/10-shorin-nopasswd).
 
 # --- A. Install Repo/AUR Apps (BATCH + RETRY) ---
 if [ ${#APPS[@]} -gt 0 ]; then
@@ -406,14 +399,6 @@ if command -v mangohud &>/dev/null; then
 
 fi 
 
-
-# ------------------------------------------------------------------------------
-# [FIX] CLEANUP GLOBAL SUDO CONFIGURATION
-# ------------------------------------------------------------------------------
-if [ -f "$SUDO_TEMP_FILE" ]; then
-    log "Revoking temporary NOPASSWD..."
-    rm -f "$SUDO_TEMP_FILE"
-fi
 
 # ------------------------------------------------------------------------------
 # 5. Generate Failure Report
