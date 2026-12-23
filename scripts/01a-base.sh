@@ -26,21 +26,22 @@ if command -v nvim &> /dev/null; then
     log "Nano detected."
 else
     log "Neovim or Nano not found. Installing Vim..."
-    if ! command -v vim &> /dev/null; then
-        exe pacman -S --noconfirm --needed gvim
+    if ! command -v vim &> /dev/null && ! exe pacman -S --noconfirm --needed gvim; then
+        TARGET_EDITOR=""
+        warn "Could not install an editor, so no default editor is set. To install one later, run: sudo pacman -S gvim"
     fi
 fi
 
-log "Setting EDITOR=$TARGET_EDITOR in /etc/environment..."
-
-if grep -q "^EDITOR=" /etc/environment; then
+if [ -z "$TARGET_EDITOR" ]; then
+    :
+elif grep -q "^EDITOR=" /etc/environment; then
     exe sed -i "s/^EDITOR=.*/EDITOR=${TARGET_EDITOR}/" /etc/environment
 else
     # exe handles simple commands, for redirection we wrap in bash -c or just run it
     # For simplicity in logging, we just run it and log success
     echo "EDITOR=${TARGET_EDITOR}" >> /etc/environment
 fi
-success "Global EDITOR set to: ${TARGET_EDITOR}"
+[ -z "$TARGET_EDITOR" ] || success "Global EDITOR set to: ${TARGET_EDITOR}"
 
 # ------------------------------------------------------------------------------
 # 2. Enable 32-bit (multilib) Repository
@@ -67,28 +68,34 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 3/6" "Base Fonts"
 
-log "Installing adobe-source-han-serif-cn-fonts adobe-source-han-sans-cn-fonts , ttf-liberation, emoji..."
-exe pacman -S --noconfirm --needed ttf-liberation noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-googlesanscode-nerd otf-font-awesome
-log "Base fonts installed."
-
-log "Installing terminus-font..."
-# 安装 terminus-font 包
-exe pacman -S --noconfirm --needed terminus-font
-
-log "Setting font for current session..."
-exe setfont ter-v28n
-
-log "Configuring permanent vconsole font..."
-if [ -f /etc/vconsole.conf ] && grep -q "^FONT=" /etc/vconsole.conf; then
-    exe sed -i 's/^FONT=.*/FONT=ter-v28n/' /etc/vconsole.conf
+BASE_FONTS="ttf-liberation noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-googlesanscode-nerd otf-font-awesome"
+log "Installing base fonts..."
+if exe pacman -S --noconfirm --needed $BASE_FONTS; then
+    log "Base fonts installed."
 else
-    echo "FONT=ter-v28n" >> /etc/vconsole.conf
+    warn "Could not install the base fonts, so Chinese text and icons may show as boxes. To install them later, run: sudo pacman -S $BASE_FONTS"
 fi
 
-log "Restarting systemd-vconsole-setup..."
-exe systemctl restart systemd-vconsole-setup
-
-success "TTY font configured (ter-v28n)."
+log "Installing terminus-font..."
+if exe pacman -S --noconfirm --needed terminus-font; then
+    log "Setting font for current session..."
+    exe setfont ter-v28n
+    
+    log "Configuring permanent vconsole font..."
+    if [ -f /etc/vconsole.conf ] && grep -q "^FONT=" /etc/vconsole.conf; then
+        exe sed -i 's/^FONT=.*/FONT=ter-v28n/' /etc/vconsole.conf
+    else
+        echo "FONT=ter-v28n" >> /etc/vconsole.conf
+    fi
+    
+    log "Restarting systemd-vconsole-setup..."
+    exe systemctl restart systemd-vconsole-setup
+    
+    success "TTY font configured (ter-v28n)."
+else
+    # A font in vconsole.conf that does not exist makes systemd-vconsole-setup fail at every boot
+    warn "Could not install terminus-font, so the TTY keeps its current font."
+fi
 
 # ------------------------------------------------------------------------------
 # 4. Locale
@@ -118,7 +125,7 @@ if [ "$NEED_GENERATE" = true ]; then
     if exe locale-gen; then
         success "Locales generated successfully."
     else
-        error "Locale generation failed."
+        warn "Could not generate the locales, so the desktop may not show Chinese. To try again later, run: sudo locale-gen"
     fi
 else
     success "All locales are already up to date."
