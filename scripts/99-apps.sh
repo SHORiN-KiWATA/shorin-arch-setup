@@ -262,7 +262,7 @@ if command -v wine &>/dev/null; then
   
   # 1. 安装 Gecko 和 Mono
   log "Ensuring Wine Gecko/Mono are installed..."
-  pacman -S --noconfirm --needed wine wine-gecko wine-mono 
+  exe pacman -S --noconfirm --needed wine-gecko wine-mono
 
   # 2. 初始化 Wine (使用 wineboot -u 在后台运行，不弹窗)
   WINE_PREFIX="$HOME_DIR/.wine"
@@ -296,17 +296,6 @@ if command -v wine &>/dev/null; then
     else
         error "Failed to copy fonts."
     fi
-
-    # 3. 强制刷新 Wine 字体缓存 (非常重要！)
-    # 字体文件放进去了，但 Wine 不一定会立刻重修构建 fntdata.dat
-    # 杀死 wineserver 会强制 Wine 下次启动时重新扫描系统和本地配置
-    log "Refreshing Wine font cache..."
-    if command -v wineserver &> /dev/null; then
-        # 必须以目标用户身份执行 wineserver -k
-        as_user env WINEPREFIX="$WINE_PREFIX" wineserver -k
-    fi
-    
-    success "Wine fonts installed and cache refresh triggered."
   else
     warn "Resources font directory not found at: $FONT_SRC"
   fi
