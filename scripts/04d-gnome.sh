@@ -209,7 +209,7 @@ EOF
 section "Step 5" "Install Extensions"
 log "Installing Extensions CLI..."
 
-EXT_CLI_PKGS="gnome-extensions-cli ttf-maplemono-nf-cn rime-wanxiang-gram-zh-hans"
+EXT_CLI_PKGS="gnome-extensions-cli ttf-maplemono-nf-cn"
 install_optional_pkgs $EXT_CLI_PKGS
 
 EXTENSION_LIST=(
