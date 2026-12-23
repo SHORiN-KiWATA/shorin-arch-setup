@@ -39,6 +39,9 @@ if ! flock -n 9; then
     RESULT="If its terminal was closed, wait. The computer restarts by itself when it is finished."
     stop "A rollback is already running."
 fi
+# Ctrl+Z would stop this command while it holds the lock. If its terminal were closed then, sudo would
+# never continue it, not even at the question below. So this is ignored from here to the end.
+trap '' TSTP
 
 # 2. Check Dependencies
 command -v snapper &> /dev/null || stop "Snapper is not installed."
@@ -166,7 +169,8 @@ if [ "$3" = true ]; then
     chroot /mnt bash -o pipefail -c 'cd / && ls usr/lib/modules/*/vmlinuz | /usr/share/libalpm/scripts/mkinitcpio install' || failed=1
 fi
 if [ -f /mnt/boot/grub/grub.cfg ]; then
-    chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg || failed=1
+    # In English, like the menu that install.sh creates
+    chroot /mnt env LANGUAGE=en_US.UTF-8 LC_ALL=C.UTF-8 LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg || failed=1
 fi
 exit $failed
 EOF
