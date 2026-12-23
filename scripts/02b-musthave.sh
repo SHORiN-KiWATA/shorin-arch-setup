@@ -78,11 +78,21 @@ success "Audio setup complete."
 # 3. Input Method
 # ------------------------------------------------------------------------------
 section "Step 3/8" "Input Method (Fcitx5)"
-pacman -Rdd --noconfirm fcitx5 || true
-exe as_user yay -S --noconfirm --needed fcitx5-shorin-patched-git
-exe as_user yay -S --noconfirm --needed fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git
-
-success "Fcitx5 installed."
+# 补丁版和官方版冲突，--noconfirm 时 pacman 不会替换，所以先卸载官方版。
+# 装了补丁版时 pacman -Qq fcitx5 输出的是补丁版的包名，不会再卸载一次
+if [ "$(pacman -Qq fcitx5 2>/dev/null)" = "fcitx5" ]; then
+    exe pacman -Rdd --noconfirm fcitx5
+fi
+if ! exe as_user yay -S --noconfirm --needed fcitx5-shorin-patched-git; then
+    warn "Failed to install the patched fcitx5. Using the official one instead."
+    pacman -T fcitx5 >/dev/null || install_pkgs fcitx5
+fi
+if exe as_user yay -S --noconfirm --needed fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git; then
+    success "Fcitx5 installed."
+else
+    error "Failed to install the fcitx5 components."
+    exit 1
+fi
 
 # ------------------------------------------------------------------------------
 # 4. Bluetooth (Smart Detection)
