@@ -244,7 +244,7 @@
     <keybind key="W-A-p">
       <action name="Execute" command="systemctl suspend" />
     </keybind>
-    <keybind key="W-A-0">
+    <keybind key="W-A-o">
       <action name="Execute" command="foot opencode" />
     </keybind>
 
