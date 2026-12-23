@@ -6,32 +6,32 @@
 
 # --- 1. 颜色与样式定义 (ANSI) ---
 # 注意：这里定义的是字面量字符串，需要 echo -e 来解析
-export NC='\033[0m'
-export BOLD='\033[1m'
-export DIM='\033[2m'
-export ITALIC='\033[3m'
-export UNDER='\033[4m'
-export H_MAGENTA='\033[1;35m'
+NC='\033[0m'
+BOLD='\033[1m'
+DIM='\033[2m'
+ITALIC='\033[3m'
+UNDER='\033[4m'
+H_MAGENTA='\033[1;35m'
 # 常用高亮色
-export H_RED='\033[1;31m'
-export H_GREEN='\033[1;32m'
-export H_YELLOW='\033[1;33m'
-export H_BLUE='\033[1;34m'
-export H_PURPLE='\033[1;35m'
-export H_CYAN='\033[1;36m'
-export H_WHITE='\033[1;37m'
-export H_GRAY='\033[1;90m'
+H_RED='\033[1;31m'
+H_GREEN='\033[1;32m'
+H_YELLOW='\033[1;33m'
+H_BLUE='\033[1;34m'
+H_PURPLE='\033[1;35m'
+H_CYAN='\033[1;36m'
+H_WHITE='\033[1;37m'
+H_GRAY='\033[1;90m'
 
 # 背景色 (用于标题栏)
-export BG_BLUE='\033[44m'
-export BG_PURPLE='\033[45m'
+BG_BLUE='\033[44m'
+BG_PURPLE='\033[45m'
 
 # 符号定义
-export TICK="${H_GREEN}✔${NC}"
-export CROSS="${H_RED}✘${NC}"
-export INFO="${H_BLUE}ℹ${NC}"
-export WARN="${H_YELLOW}⚠${NC}"
-export ARROW="${H_CYAN}➜${NC}"
+TICK="${H_GREEN}✔${NC}"
+CROSS="${H_RED}✘${NC}"
+INFO="${H_BLUE}ℹ${NC}"
+WARN="${H_YELLOW}⚠${NC}"
+ARROW="${H_CYAN}➜${NC}"
 
 
 check_root() {
