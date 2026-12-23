@@ -115,6 +115,8 @@ INSTALLER_SCRIPT="/tmp/end4_install.sh"
 II_URL="https://ii.clsty.link/get"
 
 log "Downloading Illogical Impulse installer wrapper..."
+# 旧版安装器中断后留下的文件属于目标用户，fs.protected_regular 不允许 root 在 /tmp 里覆盖它，所以先删除
+rm -f "$INSTALLER_SCRIPT"
 # 这个文件只有几 KB。不设时限的话，连不上时 curl 要等几分钟，期间没有任何输出，看起来像卡死了
 if curl -fsSL --max-time 30 "$II_URL" -o "$INSTALLER_SCRIPT"; then
     
