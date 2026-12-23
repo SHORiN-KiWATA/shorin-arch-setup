@@ -399,7 +399,7 @@ log "Ensuring system is up-to-date..."
 # The keyring goes first: with an outdated one, signature checks of the other packages fail.
 # -yy, because the mirror may have just changed.
 # force_copy (00-utils.sh) needs rsync, which is not part of a base system.
-if exe pacman -Syy --noconfirm --needed archlinux-keyring && exe pacman -Su --noconfirm --needed rsync; then
+if exe pacman -Syy --noconfirm --needed archlinux-keyring && system_upgrade rsync; then
     success "System Updated."
 else
     error "System update failed. The messages from pacman above show the reason."
@@ -464,16 +464,17 @@ done
 section "Completion" "System Cleanup"
 
 log "Cleaning Pacman/Yay cache..."
-exe pacman -Sc --noconfirm
-
-detect_target_user
-
+# Left by interrupted downloads. First, because "pacman -Sc" prints an error for each of them.
 for dir in /var/cache/pacman/pkg/download-*/; do
     if [ -d "$dir" ]; then
         echo "Found residual directory: $dir, cleaning up..."
         rm -rf "$dir"
     fi
 done
+
+exe pacman -Sc --noconfirm
+
+detect_target_user
 
 rm -f "$VERIFY_LIST"
 

@@ -56,7 +56,7 @@ else
     exe sed -i "/\[multilib\]/,/Include/"'s/^#//' /etc/pacman.conf
     
     log "Refreshing database..."
-    if ! exe pacman -Syu --noconfirm; then
+    if ! system_upgrade; then
         error "Failed to refresh the databases after enabling [multilib]. Check your network."
         exit 1
     fi
@@ -176,7 +176,7 @@ fi
 
 # Every later module needs yay, so stop here instead of failing one by one.
 log "Installing archlinuxcn-keyring..."
-if exe pacman -Syu --noconfirm --needed archlinuxcn-keyring; then
+if system_upgrade archlinuxcn-keyring; then
     success "ArchLinuxCN configured."
 else
     error "archlinuxcn-keyring installation failed. Check your network."
