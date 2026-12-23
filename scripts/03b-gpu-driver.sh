@@ -44,21 +44,23 @@ if command -v chwd >/dev/null 2>&1; then
     log "chwd command already exists, skipping installation."
 else
     log "Installing chwd-arch-git from AUR..."
-    exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git
+    if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git; then
+        error "Failed to install chwd. Run the installer again, or leave out 'Hardware Drivers' in the menu."
+        exit 1
+    fi
 fi
 
 # ==============================================================================
 # 2. 自动检测并安装驱动
 # ==============================================================================
 log "Running Automated Hardware Detection and Driver Installation..."
-# -a 自动配置所有匹配的 PCI 设备
-chwd -a
-
-# 检查上一条命令是否成功
-if [ $? -eq 0 ]; then
+# -a 自动配置所有匹配的 PCI 设备。没有需要装的驱动时也返回 0，返回非 0 就是真的失败了
+if exe chwd -a; then
     success "Hardware drivers installed via chwd."
 else
-    warn "chwd encountered an error. Please check pacman logs."
+    # 不能只警告：装完会清屏并重启，用户看不到，而缺少显卡驱动时桌面可能打不开
+    error "chwd failed to install the drivers. Run the installer again, or leave out 'Hardware Drivers' in the menu."
+    exit 1
 fi
 
 log "Module 03b completed."
