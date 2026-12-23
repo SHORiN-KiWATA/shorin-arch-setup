@@ -49,10 +49,12 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     log "Executing DMS installer as user ($TARGET_USER)..."
     log "NOTE: If the installer asks for input, this script might hang."
     pacman -S --noconfirm vulkan-headers
-    if runuser -u "$TARGET_USER" -- bash -c "cd ~ && $INSTALLER_SCRIPT"; then
-        success "DankMaterialShell installed successfully."
+    # duxinstall 的界面在安装失败、用户中途退出时也返回 0，所以还要检查 dms 命令是否存在。
+    if runuser -u "$TARGET_USER" -- bash -c "cd ~ && $INSTALLER_SCRIPT" && command -v dms &>/dev/null; then
+        success "DMS installed successfully."
     else
-        warn "DMS installer returned an error code. You may need to install it manually."
+        error "FATAL: The official DMS installer did not finish. You may need to install it manually."
+        write_log "FATAL" "DMS installer failed or dms command missing."
         exit 1
     fi
     rm -f "$INSTALLER_SCRIPT"
@@ -178,28 +180,6 @@ if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
         log "Configuring environment in niri config.kdl"
         echo 'spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=niri & /usr/lib/xdg-desktop-portal-gnome"' >> "$DMS_NIRI_CONFIG_FILE"
     fi
-fi
-
-# ==============================================================================
-#  Validation Check: DMS & Core Components (Blackbox Audit)
-# ==============================================================================
-section "Config" "components validation"
-log "Verifying DMS and core components installation..."
-
-MISSING_COMPONENTS=()
-
-if ! command -v dms &>/dev/null ; then
-    MISSING_COMPONENTS+=("dms")
-fi
-
-if [[ ${#MISSING_COMPONENTS[@]} -gt 0 ]]; then
-    error "FATAL: Official DMS installer failed to provide core binaries!"
-    warn "Missing core commands: ${MISSING_COMPONENTS[*]}"
-    write_log "FATAL" "DMS Blackbox installation failed. Missing: ${MISSING_COMPONENTS[*]}"
-    echo -e "   ${H_YELLOW}>>> Exiting installer. Please check upstream DankLinux repo or network. ${NC}"
-    exit 1
-else
-    success "Blackbox components validated successfully."
 fi
 
 # ==============================================================================
