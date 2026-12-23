@@ -119,8 +119,6 @@ EOT
 # ==============================================================================
 section "Config" "input method"
 
-as_user paru -S --noconfirm --needed rime-wanxiang-gram-zh-hans
-
 # fcitx5 is started by its XDG autostart entry (org.fcitx.Fcitx5.desktop). Don't add a
 # spawn-at-startup for it: a second instance racing the first leaves niri without an input method.
 
@@ -153,7 +151,7 @@ force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
 # ==============================================================================
 section "Config" "file manager"
 
-FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exec file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
+FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exec file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow rime-wanxiang-gram-zh-hans"
 echo "$FM_PKGS" >> "$VERIFY_LIST"
 exe as_user paru -S --noconfirm --needed $FM_PKGS
 # 默认终端处理
