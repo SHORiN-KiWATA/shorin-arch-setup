@@ -115,7 +115,8 @@ INSTALLER_SCRIPT="/tmp/end4_install.sh"
 II_URL="https://ii.clsty.link/get"
 
 log "Downloading Illogical Impulse installer wrapper..."
-if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
+# 这个文件只有几 KB。不设时限的话，连不上时 curl 要等几分钟，期间没有任何输出，看起来像卡死了
+if curl -fsSL --max-time 30 "$II_URL" -o "$INSTALLER_SCRIPT"; then
     
     # 从这里开始会改动系统。安装完成之前退出，都由 cleanup 恢复原来的桌面。
     PKGS_BEFORE=$(pacman -Q)
