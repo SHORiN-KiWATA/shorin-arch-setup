@@ -164,18 +164,6 @@ trap 'INTERRUPTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user
 
 grant_temp_sudo
 
-# On Ctrl+C yay quits at once, but pacman still finishes the package it is writing
-# and keeps the database locked until then.
-wait_for_pacman() {
-    local i
-    for (( i = 0; i < 300; i++ )); do
-        [ -e /var/lib/pacman/db.lck ] && pgrep -x pacman >/dev/null || return 0
-        [ "$i" -eq 0 ] && log "Waiting for pacman to finish the current package..."
-        sleep 1
-    done
-    warn "pacman is still running after 5 minutes. The next steps may fail."
-}
-
 # --- A. Install Repo/AUR Apps (BATCH + RETRY) ---
 if [ ${#APPS[@]} -gt 0 ]; then
     section "Step 1/2" "Repository & AUR Packages"
