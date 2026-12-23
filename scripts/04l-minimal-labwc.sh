@@ -53,15 +53,19 @@ force_copy "$PARENT_DIR/minimal-labwc-dotfiles/." "$HOME_DIR" || exit 1
 # 文件管理器侧边栏的书签，只在不存在时创建，重复运行时不改动用户自己的
 BOOKMARKS_FILE="$HOME_DIR/.config/gtk-3.0/bookmarks"
 if [[ ! -e "$BOOKMARKS_FILE" ]]; then
-    as_user tee "$BOOKMARKS_FILE" >/dev/null <<EOF
-file://$HOME_DIR/Documents Documents
-file://$HOME_DIR/Pictures Pictures
-file://$HOME_DIR/Videos Videos
-file://$HOME_DIR/Music Music
-file://$HOME_DIR/Downloads Downloads
-file://$HOME_DIR/.config .config
-file://$HOME_DIR/.local
-EOF
+    {
+        for name in DOCUMENTS PICTURES VIDEOS MUSIC DOWNLOAD; do
+            # 没有设置的文件夹，得到的是家目录
+            dir=$(as_user xdg-user-dir "$name")
+            dir="${dir%/}"
+            [[ -d "$dir" && "$dir" != "$HOME_DIR" ]] || continue
+            # 书签里的地址要转义，例如空格写成 %20
+            uri=$(as_user env LC_ALL=C gio info -a standard::name "$dir" | sed -n 's/^uri: //p')
+            echo "$uri ${dir##*/}"
+        done
+        echo "file://$HOME_DIR/.config .config"
+        echo "file://$HOME_DIR/.local"
+    } | as_user tee "$BOOKMARKS_FILE" >/dev/null
 fi
 as_user sed -i "s#/home/shorin#$HOME_DIR#g" "$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"
 
