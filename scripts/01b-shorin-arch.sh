@@ -66,7 +66,7 @@ else
     REPO=$'\n[shorin-arch]\nServer = https://repo.shorin.xyz/archlinux/$arch'
     TEST_CONF=$(mktemp)
     cat /etc/pacman.conf - > "$TEST_CONF" <<< "$REPO"
-    if exe pacman --config "$TEST_CONF" -Syu --noconfirm; then
+    if system_upgrade --config "$TEST_CONF"; then
         echo "$REPO" >> /etc/pacman.conf
         success "Repository added."
     else

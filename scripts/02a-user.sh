@@ -122,8 +122,22 @@ log "Generating XDG user directories..."
 # 获取目标用户最新的家目录路径
 REAL_HOME=$(getent passwd "$TARGET_USER" | cut -d: -f6)
 
-# 强制以该用户身份运行更新
-if exe runuser -u "$TARGET_USER" -- env LANGUAGE=en_US.UTF-8 LANG=en_US.UTF-8 HOME="$REAL_HOME" xdg-user-dirs-update --force; then
+# --force 把所有位置改回默认的英文名。只在全新的用户，或者文件夹还是中文名时用，
+# 否则用户自己设的位置（例如放在另一块盘的「下载」）会丢掉。
+USER_DIRS="$REAL_HOME/.config/user-dirs.dirs"
+XDG_ARGS=(--force)
+if [ -f "$USER_DIRS" ]; then
+    if LC_ALL=C grep -qP '="\$HOME/[^"]*[\x80-\xff]' "$USER_DIRS"; then
+        BACKUP_FILE="$REAL_HOME/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config/user-dirs.dirs"
+        exe runuser -u "$TARGET_USER" -- install -Dm600 "$USER_DIRS" "$BACKUP_FILE" || exit 1
+        log "Your previous folder settings were saved to $BACKUP_FILE"
+    else
+        XDG_ARGS=()
+    fi
+fi
+
+# 以该用户身份运行更新
+if exe runuser -u "$TARGET_USER" -- env LANGUAGE=en_US.UTF-8 LANG=en_US.UTF-8 HOME="$REAL_HOME" xdg-user-dirs-update "${XDG_ARGS[@]}"; then
     success "Directories created in $REAL_HOME."
 else
     warn "Failed to generate standard directories."
