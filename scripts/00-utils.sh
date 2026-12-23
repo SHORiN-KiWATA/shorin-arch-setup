@@ -546,7 +546,7 @@ configure_nautilus_user() {
 # 使用方法: force_copy 文件 目标目录
 #           force_copy 目录/. 目标目录     （目录写不写 /. 都一样，复制的是里面的内容）
 # 会被换掉的文件先备份到家目录下的 shorin-backup-日期_时间，里面保持相对家目录的路径。
-# 备份失败时直接退出脚本，这时还没有覆盖任何文件；复制失败时返回非零。
+# 失败时报错并退出脚本。备份失败时还没有覆盖任何文件。
 force_copy() {
     local src="$1"
     local target_dir="${2%/}"
@@ -584,7 +584,10 @@ force_copy() {
     fi
     
     # 目标是指向文件的软链接时，rsync 把链接换成新文件，不改它指向的文件
-    exe as_user rsync -rlcK --insecure-links --mkpath "$src" "$target_dir/"
+    if ! exe as_user rsync -rlcK --insecure-links --mkpath "$src" "$target_dir/"; then
+        error "Failed to copy $src to $target_dir."
+        exit 1
+    fi
 }
 
 
