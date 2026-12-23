@@ -15,18 +15,20 @@
 .thunar toolbar button { border-radius: 10px; min-width: 32px; min-height: 32px; padding: 0; margin: 0 1px; }
 .thunar toolbar entry { border-radius: 12px; min-height: 36px; }
 
-/* 侧栏：选中的底色两边各留 8 像素，左边有 6 像素来自侧栏自己。边框是透明的，只用来把底色
+/* 侧栏：选中的底色两边各留 8 像素，左边有 2 像素、右边有 8 像素来自侧栏自己。边框是透明的，只用来把底色
    往里收；圆角写成“横 / 竖”，减掉边框以后正好都是 10。小标题也算一行，所以鼠标指着时不变色。 */
-.thunar .sidebar { padding-left: 6px; }
-/* 这里的留白会用到每一行里，上下要一样，图标和文字才在底色的正中。 */
-.thunar .sidebar .view { padding: 4px 0; -GtkTreeView-vertical-separator: 4; -GtkTreeView-horizontal-separator: 0; }
+.thunar .sidebar { padding: 0 8px 0 2px; }
+/* 这里的留白会用到每一行里，上下要一样，图标和文字才在底色的正中。
+   horizontal-separator 让一行里的内容两边各往里收 4 像素，弹出按钮才不会贴着底色的右边。不能再大：
+   Thunar 只认每一行最右边 19 像素里的点击，按钮超出这个范围以后，点它会变成打开设备。 */
+.thunar .sidebar .view { padding: 4px 0; -GtkTreeView-vertical-separator: 4; -GtkTreeView-horizontal-separator: 8; }
 .thunar .sidebar .view:hover { background: none; }
 .thunar .sidebar .view:selected {
     background-color: alpha(@accent_bg_color, 0.2);
     background-clip: padding-box;
     border: solid transparent;
-    border-width: 1px 8px 1px 2px;
-    border-radius: 12px 18px 18px 12px / 11px;
+    border-width: 1px 0 1px 6px;
+    border-radius: 16px 10px 10px 16px / 11px;
     color: @window_fg_color;
 }
 .thunar paned > separator { background: none; min-width: 1px; border: none; }
