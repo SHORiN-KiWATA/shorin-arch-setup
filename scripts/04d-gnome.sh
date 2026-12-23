@@ -106,6 +106,7 @@ sudo -u "$TARGET_USER" bash <<EOF
         trap "kill \$DBUS_SESSION_BUS_PID" EXIT
     fi
 
+    # terminal 的两个键标着已弃用，但 GNOME Shell 51 的 Alt+F2 按 Ctrl+回车“在终端里运行”仍然读取它们
     gsettings set org.gnome.desktop.default-applications.terminal exec 'ghostty'
     gsettings set org.gnome.desktop.default-applications.terminal exec-arg '-e'
     gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal custom
