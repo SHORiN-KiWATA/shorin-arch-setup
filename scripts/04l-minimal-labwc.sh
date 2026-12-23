@@ -82,7 +82,7 @@ exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}" || exit 
 
 # --- 6. File Manager ---
 section "Minimal Labwc" "File Manager"
-FM_PKGS2=(xdg-desktop-portal-gtk polkit-gnome gnome-keyring thunar tumbler poppler-glib thunar-archive-plugin thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf icoextract python-pillow)
+FM_PKGS2=(xdg-desktop-portal-gtk polkit-gnome gnome-keyring thunar tumbler poppler-glib thunar-archive-plugin file-roller thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf icoextract python-pillow)
 # echo "${FM_PKGS1[*]}" >> "$VERIFY_LIST"
 echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
 
