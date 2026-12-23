@@ -1,10 +1,13 @@
 #!/bin/bash
 
+# 取消框选时直接退出，否则空内容会清空剪贴板
+region=$(slurp) || exit
+
 case "$1" in 
 	select)
-		grim -g  "$(slurp)" - | wl-copy
+		grim -g "$region" - | wl-copy
 	;;
 	edit)
-		grim -g "$(slurp)" - | satty -f -
+		grim -g "$region" - | satty -f -
 	;;
 esac
