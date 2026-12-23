@@ -94,7 +94,7 @@ fi
 section "Step 3/3" "Cleanup & Boot Configuration"
 
 if [ "$SKIP_DM" = true ]; then
-    warn "You will need to start your session manually from the TTY."
+    log "Display Manager setup skipped."
 else
     setup_ly
 fi

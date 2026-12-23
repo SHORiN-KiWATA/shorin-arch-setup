@@ -123,7 +123,7 @@ fi
 section "Final" "Display Manager"
 
 if [ "$SKIP_DM" = true ]; then
-    warn "You will need to start your session manually from the TTY."
+    log "Display Manager setup skipped."
 else
     log "Installing DMS greeter..."
     if ! exe as_user "$AUR_HELPER" -S --noconfirm --needed dux-greeter-bin; then
