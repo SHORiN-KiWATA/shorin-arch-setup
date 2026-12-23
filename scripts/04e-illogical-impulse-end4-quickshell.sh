@@ -71,11 +71,12 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     exe systemctl start "user@$TARGET_UID.service"
     
     # -- 后面是传给上游 ./setup install 的参数：
-    #   --force          不逐条询问；第一次安装时会把冲突的配置备份到 ~/ii-original-dots-backup
-    #   --skip-sysupdate 跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
+    #   --force           不逐条询问；第一次安装时会把冲突的配置备份到 ~/ii-original-dots-backup
+    #   --skip-sysupdate  跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
+    #   --skip-plasmaintg 不装 plasma-browser-integration；上游询问时默认不装，--force 却会装上
     as_user env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
-        bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate"
+        bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate --skip-plasmaintg"
     INSTALLER_STATUS=$?
     rm -f "$INSTALLER_SCRIPT"
     
