@@ -67,6 +67,7 @@ BOOKMARKS_FILE="$HOME_DIR/.config/gtk-3.0/bookmarks"
 if [[ -f "$BOOKMARKS_FILE" ]]; then
     as_user sed -i "s/shorin/$TARGET_USER/g" "$BOOKMARKS_FILE"
 fi
+as_user sed -i "s#/home/shorin#$HOME_DIR#g" "$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"
 
 # --- 3. Niri output.kdl ---
 OUTPUT_KDL="$HOME_DIR/.config/niri/output.kdl"
