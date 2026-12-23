@@ -12,7 +12,6 @@ ttf-googlesanscode-nerd                  # Google Sans Code Font (Nerd Font Patc
 #kwin-effect-rounded-corners-git          # Force rounded corners on all windows (Shader based)
 kwin-effects-geometry-change              # KWin animation for window resizing/geometry changes
 shorin-contrib-git                        # shorin utils
-rime-wanxiang-gram-zh-hans                # ime model
 shorin-proton-wrapper-git                 # shorin's proton wrapper 
 ttf-maplemono-nf-cn                       # Maple Mono NF CN font (中文等宽)
 litemiyu-bin				  # Ai agent
