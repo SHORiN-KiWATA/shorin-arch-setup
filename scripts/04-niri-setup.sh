@@ -35,7 +35,7 @@ install_desktop_pkgs shorin-niri-git
 disable_panel_services
 
 # 教程和 fish 的 y 用到 yazi。放在 init 之前，init 会隐藏它的图标
-install_desktop_pkgs yazi
+install_optional_pkgs yazi
 
 # 调用 CLI 脚本完成初始化
 log "Running shorinniri initialization..."
