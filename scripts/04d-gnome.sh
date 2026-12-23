@@ -363,10 +363,6 @@ as_user touch "$HOME_DIR/Templates/new"
 sudo -u "$TARGET_USER" bash -c "echo '#!/usr/bin/env bash' > $HOME_DIR/Templates/new.sh"
 sudo -u "$TARGET_USER" chmod +x "$HOME_DIR/Templates/new.sh"
 
-log "Fixing permissions..."
-chown -R $TARGET_USER: $HOME_DIR/.config
-chown -R $TARGET_USER: $HOME_DIR/.local
-
 if command -v flatpak &>/dev/null; then
     sudo -u "$TARGET_USER" flatpak override --user --filesystem=xdg-config/fontconfig
 fi
