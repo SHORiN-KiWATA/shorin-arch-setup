@@ -61,6 +61,8 @@ AUR_HELPER="paru"
 # ==============================================================================
 section "Shorin DMS" "Installing Pre-requisites"
 
+# 要在主包之前单独安装：niri 依赖虚拟包 xdg-desktop-portal-impl，--noconfirm 会选
+# 按字母排第一个的提供者 xdg-desktop-portal-cosmic，多装一套用不上的 COSMIC 组件。
 PRE_PKGS="xdg-desktop-portal-gnome"
 
 log "Generating verify list for pre-requisites..."
