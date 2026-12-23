@@ -141,17 +141,16 @@ if grep -q "^\[archlinuxcn\]" /etc/pacman.conf; then
 else
     log "Adding archlinuxcn mirrors to pacman.conf..."
     
-    # Follow the Pre-Flight choice: if the main mirrorlist is MirrorZ
-    # (mirrors.cernet.edu.cn), archlinuxcn goes through MirrorZ as well.
-    MAIN_SERVERS=$(grep -E '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null || true)
-
     echo "" >> /etc/pacman.conf
     echo "[archlinuxcn]" >> /etc/pacman.conf
 
-    if [[ -n "$MAIN_SERVERS" ]] && ! grep -qvF 'mirrors.cernet.edu.cn' <<<"$MAIN_SERVERS"; then
+    # Follow the Pre-Flight choice, with the same fallbacks
+    if uses_mirrorz; then
         log "Main mirrorlist uses MirrorZ. Using MirrorZ for archlinuxcn too..."
         cat <<EOT >> /etc/pacman.conf
 Server = https://mirrors.cernet.edu.cn/archlinuxcn/\$arch
+Server = https://mirrors.ustc.edu.cn/archlinuxcn/\$arch
+Server = https://mirrors.tuna.tsinghua.edu.cn/archlinuxcn/\$arch
 EOT
     elif [ "$CN_MIRROR" == "1" ]; then
         log "Mainland China detected. Applying mainland mirrors..."
