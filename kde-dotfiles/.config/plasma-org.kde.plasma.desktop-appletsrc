@@ -29,21 +29,6 @@ remove=true
 [ActionPlugins][1]
 RightButton;NoModifier=org.kde.contextmenu
 
-[Containments][1]
-ItemGeometries-1800x1125=
-ItemGeometriesHorizontal=
-activityId=07bb86c0-791a-4e9f-af74-03bfbe9f11fd
-formfactor=0
-immutability=1
-lastScreen=0
-location=0
-plugin=org.kde.plasma.folder
-wallpaperplugin=org.kde.image
-
-[Containments][1][ConfigDialog]
-DialogHeight=630
-DialogWidth=810
-
 [Containments][2]
 activityId=
 formfactor=2
