@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ==============================================================================
-# 99-apps.sh - Common Applications (FZF Menu + Split Repo/AUR + Retry Logic)
+# 99-apps.sh - Common Applications (FZF Menu + Batch Install + Retry Logic)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,7 +20,8 @@ if ! command -v fzf &> /dev/null; then
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
 
-trap 'echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
+INTERRUPTED=false
+trap 'INTERRUPTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
 
 # ------------------------------------------------------------------------------
 # 0. Identify Target User & Helper
@@ -52,8 +53,7 @@ else
 fi
 LIST_FILE="$PARENT_DIR/$LIST_FILENAME"
 
-REPO_APPS=()
-AUR_APPS=()
+APPS=()
 FLATPAK_APPS=()
 FAILED_PACKAGES=()
 INSTALL_LAZYVIM=false
@@ -144,7 +144,7 @@ while IFS= read -r line; do
     # Check for LazyVim explicitly (Case insensitive check)
     if [[ "${raw_pkg,,}" == "lazyvim" ]]; then
         INSTALL_LAZYVIM=true
-        REPO_APPS+=("${LAZYVIM_DEPS[@]}")
+        APPS+=("${LAZYVIM_DEPS[@]}")
         info_kv "Config" "LazyVim detected" "Setup deferred to Post-Install"
         continue
     fi
@@ -152,20 +152,17 @@ while IFS= read -r line; do
     if [[ "$raw_pkg" == flatpak:* ]]; then
         clean_name="${raw_pkg#flatpak:}"
         FLATPAK_APPS+=("$clean_name")
-    elif [[ "$raw_pkg" == AUR:* ]]; then
-        clean_name="${raw_pkg#AUR:}"
-        AUR_APPS+=("$clean_name")
     else
-        REPO_APPS+=("$raw_pkg")
+        APPS+=("$raw_pkg")
     fi
 done <<< "$SELECTED_RAW"
 
-info_kv "Scheduled" "Repo: ${#REPO_APPS[@]}" "AUR: ${#AUR_APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
+info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 
 # ------------------------------------------------------------------------------
 #[SETUP] GLOBAL SUDO CONFIGURATION
 # ------------------------------------------------------------------------------
-if [ ${#REPO_APPS[@]} -gt 0 ] || [ ${#AUR_APPS[@]} -gt 0 ]; then
+if [ ${#APPS[@]} -gt 0 ]; then
     log "Configuring temporary NOPASSWD for installation..."
     SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_apps"
     echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
@@ -176,75 +173,49 @@ fi
 # 3. Install Applications
 # ------------------------------------------------------------------------------
 
-# --- A. Install Repo Apps (BATCH MODE) ---
-if [ ${#REPO_APPS[@]} -gt 0 ]; then
-    section "Step 1/3" "Official Repository Packages (Batch)"
-    
-    REPO_QUEUE=()
-    for pkg in "${REPO_APPS[@]}"; do
+# --- A. Install Repo/AUR Apps (BATCH + RETRY) ---
+if [ ${#APPS[@]} -gt 0 ]; then
+    section "Step 1/2" "Repository & AUR Packages"
+
+    APP_QUEUE=()
+    while IFS= read -r pkg; do
         if pacman -Qi "$pkg" &>/dev/null; then
             log "Skipping '$pkg' (Already installed)."
         else
-            REPO_QUEUE+=("$pkg")
+            APP_QUEUE+=("$pkg")
         fi
-    done
+    done < <(printf '%s\n' "${APPS[@]}" | sort -u)
 
-    if [ ${#REPO_QUEUE[@]} -gt 0 ]; then
-        BATCH_LIST="${REPO_QUEUE[*]}"
-        info_kv "Installing" "${#REPO_QUEUE[@]} packages via Pacman/Yay"
-        
-        if ! exe as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None $BATCH_LIST; then
-            error "Batch installation failed. Some repo packages might be missing."
-            for pkg in "${REPO_QUEUE[@]}"; do
-                FAILED_PACKAGES+=("repo:$pkg")
-            done
-        else
-            success "Repo batch installation completed."
+    if [ ${#APP_QUEUE[@]} -gt 0 ]; then
+        info_kv "Installing" "${#APP_QUEUE[@]} packages via Pacman/Yay"
+
+        if ! exe as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None "${APP_QUEUE[@]}"; then
+            warn "Batch installation reported errors."
         fi
+
+        # yay's exit code is not enough: it skips targets that do not exist and still
+        # returns 0, and one failed AUR package makes it fail although the rest got
+        # installed. Check every package instead.
+        for pkg in "${APP_QUEUE[@]}"; do
+            pacman -Qi "$pkg" &>/dev/null && continue
+
+            if [ "$INTERRUPTED" = false ]; then
+                warn "'$pkg' is not installed. Retrying..."
+                exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
+                pacman -Qi "$pkg" &>/dev/null && continue
+            fi
+
+            error "Failed to install: $pkg"
+            FAILED_PACKAGES+=("$pkg")
+        done
     else
-        log "All Repo packages are already installed."
+        log "All packages are already installed."
     fi
 fi
 
-# --- B. Install AUR Apps (INDIVIDUAL MODE + RETRY) ---
-if [ ${#AUR_APPS[@]} -gt 0 ]; then
-    section "Step 2/3" "AUR Packages "
-    
-    for app in "${AUR_APPS[@]}"; do
-        if pacman -Qi "$app" &>/dev/null; then
-            log "Skipping '$app' (Already installed)."
-            continue
-        fi
-
-
-        log "Installing AUR: $app ..."
-        install_success=false
-        max_retries=1
-        
-        for (( i=0; i<=max_retries; i++ )); do
-            if [ $i -gt 0 ]; then
-                warn "Retry $i/$max_retries for '$app' ..."
-            fi
-            
-            if as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None "$app"; then
-                install_success=true
-                success "Installed $app"
-                break
-            else
-                warn "Attempt $((i+1)) failed for $app"
-            fi
-        done
-
-        if [ "$install_success" = false ]; then
-            error "Failed to install $app after $((max_retries+1)) attempts."
-            FAILED_PACKAGES+=("aur:$app")
-        fi
-    done
-fi
-
-# --- C. Install Flatpak Apps (INDIVIDUAL MODE) ---
+# --- B. Install Flatpak Apps (INDIVIDUAL MODE) ---
 if [ ${#FLATPAK_APPS[@]} -gt 0 ]; then
-    section "Step 3/3" "Flatpak Packages (Individual)"
+    section "Step 2/2" "Flatpak Packages (Individual)"
     
     for app in "${FLATPAK_APPS[@]}"; do
         if flatpak info "$app" &>/dev/null; then
