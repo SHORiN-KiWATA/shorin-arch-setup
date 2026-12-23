@@ -369,20 +369,18 @@ log "Hiding useless .desktop files"
 run_hide_desktop_file
 
 # --- Post-Dotfiles Configuration: Firefox ---
-section "Config" "Firefox UI Customization"
-MOZILLA_DIR="$HOME_DIR/.config/mozilla"
+if command -v firefox &>/dev/null; then
+    section "Config" "Firefox UI Customization"
 
-if [ -d "$MOZILLA_DIR" ]; then 
-    log "Backing up existing mozilla directory..."
-    mv "$MOZILLA_DIR" "$MOZILLA_DIR.bak.$(date +%s)"
-fi
-    
-if mkdir -p "$MOZILLA_DIR"; then 
-    log "directory created."
-fi
-if cp -rf "$PARENT_DIR/resources/firefox" "$MOZILLA_DIR/"; then
-    chown -R "$TARGET_USER" "$MOZILLA_DIR"
-    log "firefox dotfiles doployed."
+    # Only for users without a Firefox profile. ~/.mozilla/firefox is the old location;
+    # if it exists, Firefox ignores ~/.config/mozilla.
+    if [ -d "$HOME_DIR/.config/mozilla/firefox" ] || [ -d "$HOME_DIR/.mozilla/firefox" ]; then
+        log "Firefox profile already exists. Keeping it."
+    else
+        log "Deploying Firefox profile..."
+        as_user mkdir -p "$HOME_DIR/.config/mozilla"
+        force_copy "$PARENT_DIR/resources/firefox" "$HOME_DIR/.config/mozilla/firefox"
+    fi
 fi
 section "Config" "clash tun"
 
