@@ -452,86 +452,8 @@ done
 # ------------------------------------------------------------------------------
 section "Completion" "System Cleanup"
 
-clean_intermediate_snapshots() {
-    local config_name="$1"
-    local start_marker="Before Shorin Setup"
-    
-    local KEEP_MARKERS=(
-        "Before Desktop Environments"
-        "Before Niri Setup"
-    )
-    
-    if ! snapper -c "$config_name" list &>/dev/null; then
-        return
-    fi
-    
-    log "Scanning junk snapshots in: $config_name..."
-    
-    local start_id
-    start_id=$(snapper -c "$config_name" list --columns number,description | grep -F "$start_marker" | awk '{print $1}' | tail -n 1)
-    
-    if [ -z "$start_id" ]; then
-        warn "Marker '$start_marker' not found in '$config_name'. Skipping cleanup."
-        return
-    fi
-    
-    local IDS_TO_KEEP=()
-    for marker in "${KEEP_MARKERS[@]}"; do
-        local found_id
-        found_id=$(snapper -c "$config_name" list --columns number,description | grep -F "$marker" | awk '{print $1}' | tail -n 1)
-        
-        if [ -n "$found_id" ]; then
-            IDS_TO_KEEP+=("$found_id")
-            log "Found protected snapshot: '$marker' (ID: $found_id)"
-        fi
-    done
-    
-    local snapshots_to_delete=()
-    
-    while IFS= read -r line; do
-        local id
-        local type
-        
-        id=$(echo "$line" | awk '{print $1}')
-        type=$(echo "$line" | awk '{print $3}')
-        
-        if [[ "$id" =~ ^[0-9]+$ ]]; then
-            if [ "$id" -gt "$start_id" ]; then
-                
-                local skip=false
-                for keep in "${IDS_TO_KEEP[@]}"; do
-                    if [[ "$id" == "$keep" ]]; then
-                        skip=true
-                        break
-                    fi
-                done
-                
-                if [ "$skip" = true ]; then
-                    continue
-                fi
-                
-                if [[ "$type" == "pre" || "$type" == "post" ]]; then
-                    snapshots_to_delete+=("$id")
-                fi
-            fi
-        fi
-    done < <(snapper -c "$config_name" list --columns number,type)
-    
-    if [ ${#snapshots_to_delete[@]} -gt 0 ]; then
-        log "Deleting ${#snapshots_to_delete[@]} junk snapshots in '$config_name'..."
-        if exe snapper -c "$config_name" delete "${snapshots_to_delete[@]}"; then
-            success "Cleaned $config_name."
-        fi
-    else
-        log "No junk snapshots found in '$config_name'."
-    fi
-}
-
 log "Cleaning Pacman/Yay cache..."
 exe pacman -Sc --noconfirm
-
-clean_intermediate_snapshots "root"
-clean_intermediate_snapshots "home"
 
 detect_target_user
 
