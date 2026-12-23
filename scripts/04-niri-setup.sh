@@ -32,8 +32,6 @@ section "Step 1/3" "Install Environment & Dotfiles"
 # 主包依赖的 niri-shorin-fork-git 和官方 niri 冲突，install_desktop_pkgs 会在同一次事务里换掉它
 install_desktop_pkgs shorin-niri-git
 
-disable_panel_services
-
 # 教程和 fish 的 y 用到 yazi。放在 init 之前，init 会隐藏它的图标
 install_optional_pkgs yazi
 
@@ -42,6 +40,9 @@ log "Running shorinniri initialization..."
 if ! exe as_user shorinniri init; then
     critical_failure_handler "shorinniri initialization failed. Aborting installer."
 fi
+
+# 放在 init 之后：init 失败时，以前的桌面还要用它的面板
+disable_panel_services
 
 # ==============================================================================
 # STEP 2: Deploy Static Resources
