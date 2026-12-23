@@ -175,9 +175,6 @@ exe pacman -S --noconfirm --needed xdg-desktop-portal-gnome
 # ==============================================================================
 section "Config" "Dispaly Manager"
 
-log "Cleaning up legacy TTY autologin configs..."
-rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
-
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
     warn "You will need to start your session manually from the TTY."

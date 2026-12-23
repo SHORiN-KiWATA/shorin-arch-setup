@@ -187,9 +187,6 @@ run_hide_desktop_file
 # ==============================================================================
 section "Config" "Dispaly Manager"
 
-log "Cleaning up legacy TTY autologin configs..."
-rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
-
 # iNiR 的 setup 在系统没有 display-manager.service 时会启用 sddm（ly 不提供这个别名，所以装了 ly 也一样）。
 if [[ "$SDDM_WAS_ENABLED" == "false" ]] && systemctl is-enabled sddm.service &>/dev/null; then
     log "Disabling SDDM enabled by the iNiR installer..."
