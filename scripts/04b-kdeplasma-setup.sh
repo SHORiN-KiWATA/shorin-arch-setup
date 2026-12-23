@@ -46,7 +46,10 @@ KDE_PKGS="plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewir
 
 # 注入 Verify 列表
 echo "$KDE_PKGS" >> "$VERIFY_LIST"
-exe pacman -S --noconfirm --needed $KDE_PKGS
+if ! exe pacman -S --noconfirm --needed $KDE_PKGS; then
+    error "Failed to install KDE Plasma. Check your network and run the installer again."
+    exit 1
+fi
 success "KDE Plasma installed."
 
 # ------------------------------------------------------------------------------
@@ -425,7 +428,10 @@ section "Step 5/5" "Enable Display Manager"
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
-    systemctl enable plasmalogin
+    if ! exe systemctl enable plasmalogin; then
+        error "Failed to enable plasmalogin. The system would boot to a TTY."
+        exit 1
+    fi
 fi
 
 # === 隐藏多余的 Desktop 图标 ===
