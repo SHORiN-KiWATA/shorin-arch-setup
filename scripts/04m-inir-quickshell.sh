@@ -32,6 +32,24 @@ check_dm_conflict
 
 grant_temp_sudo
 
+# iNiR 的 setup 在系统没有 display-manager.service 时会启用 sddm（ly 不提供这个别名，所以装了 ly 也一样）。
+# 它启用之后还可能失败或被 Ctrl+C 中断，所以在脚本退出时关闭。留着的话，重新运行时会被当成用户自己启用的。
+SDDM_WAS_ENABLED="false"
+if systemctl is-enabled sddm.service &>/dev/null; then
+    SDDM_WAS_ENABLED="true"
+fi
+
+# 会取代 grant_temp_sudo 设置的 EXIT trap，所以撤销临时免密也写在这里
+cleanup() {
+    trap '' INT
+    rm -f "$SUDO_TEMP_FILE"
+    if [[ "$SDDM_WAS_ENABLED" == "false" ]] && systemctl is-enabled sddm.service &>/dev/null; then
+        log "Disabling SDDM enabled by the iNiR installer..."
+        exe systemctl disable sddm.service
+    fi
+}
+trap cleanup EXIT
+
 log "Target user for iNiR installation: $TARGET_USER"
 
 # 下载并执行安装脚本
@@ -48,11 +66,6 @@ fi
 if [[ $? -ne 0 ]]; then
     error "Failed to download iNiR from $INIR_URL to $INIR_REPO_DIR."
     exit 1
-fi
-
-SDDM_WAS_ENABLED="false"
-if systemctl is-enabled sddm.service &>/dev/null; then
-    SDDM_WAS_ENABLED="true"
 fi
 
 # setup 只有连得上用户的 systemd 时才安装 inir.service，所以先启动它，并把地址传给安装器。
@@ -168,12 +181,6 @@ run_hide_desktop_file
 #  Dispaly Manager
 # ==============================================================================
 section "Config" "Dispaly Manager"
-
-# iNiR 的 setup 在系统没有 display-manager.service 时会启用 sddm（ly 不提供这个别名，所以装了 ly 也一样）。
-if [[ "$SDDM_WAS_ENABLED" == "false" ]] && systemctl is-enabled sddm.service &>/dev/null; then
-    log "Disabling SDDM enabled by the iNiR installer..."
-    exe systemctl disable sddm.service
-fi
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
