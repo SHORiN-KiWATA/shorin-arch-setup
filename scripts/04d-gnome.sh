@@ -70,7 +70,7 @@ install_pkgs() {
 section "Step 1" "Install base pkgs"
 log "Installing GNOME and base tools..."
 
-GNOME_BASE_PKGS="gnome-desktop gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd"
+GNOME_BASE_PKGS="gnome-shell gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd"
 install_pkgs $GNOME_BASE_PKGS
 
 # Enable Display Manager (GDM)
