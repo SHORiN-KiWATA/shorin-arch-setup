@@ -20,14 +20,12 @@ log "Initializing installation..."
 check_root
 
 # 初始化 Verify 列表
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 # ==============================================================================
 #  Identify User & DM Check
 # ==============================================================================
 detect_target_user
-TARGET_UID=$(id -u "$TARGET_USER")
 
 info_kv "Target User" "$TARGET_USER"
 info_kv "Home Dir"    "$HOME_DIR"
@@ -38,19 +36,8 @@ check_dm_conflict
 # ==================================
 # temp sudo without passwd
 # ==================================
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
+grant_temp_sudo
 log "Temp sudo file created..."
-
-cleanup_sudo() {
-    if [ -f "$SUDO_TEMP_FILE" ]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-
-trap cleanup_sudo EXIT INT TERM
 
 #=================================================
 # Step 1: Install base pkgs
@@ -58,29 +45,30 @@ trap cleanup_sudo EXIT INT TERM
 section "Step 1" "Install base pkgs"
 log "Installing GNOME and base tools..."
 
-GNOME_BASE_PKGS="gnome-desktop gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd litemiyu-bin"
-echo "$GNOME_BASE_PKGS" >> "$VERIFY_LIST"
-
-if exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $GNOME_BASE_PKGS; then
-    
-    GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
-    echo "$GNOME_FM_PKGS" >> "$VERIFY_LIST"
-    exe pacman -S --noconfirm --needed $GNOME_FM_PKGS
-    
-    log "Packages installed successfully."
-else
-    log "Installation failed."
-    return 1
-fi
+GNOME_BASE_PKGS="gnome-shell gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd"
+install_desktop_pkgs $GNOME_BASE_PKGS
 
 # Enable Display Manager (GDM)
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
     log "Enabling GDM..."
-    exe systemctl enable gdm.service
+    # --force：走到这里说明没有启用其他登录管理器，只会换掉卸载它们之后留下的失效链接
+    if ! exe systemctl enable --force gdm.service; then
+        error "GDM could not be enabled, so there would be no login screen after a reboot. Fix the problem above, then run the installer again."
+        exit 1
+    fi
     success "GDM enabled."
 fi
+
+GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
+install_desktop_pkgs $GNOME_FM_PKGS
+
+# 快捷键 Super+Shift+S（截图编辑）和 Super+`（任务管理器）调用的程序。
+# 指定 tesseract-data-eng：gradia 默认用英文识别文字，不指定的话会装上按字母排第一的南非语
+GNOME_SHORTCUT_PKGS="tesseract-data-eng gradia mission-center"
+# 没有也不影响使用桌面，装不上只警告。nautilus-open-any-terminal 是右键菜单里的“在此处打开终端”
+install_optional_pkgs $GNOME_SHORTCUT_PKGS nautilus-open-any-terminal
 
 #=================================================
 # Step 2: Set default terminal (修复：加入 D-Bus)
@@ -96,10 +84,13 @@ sudo -u "$TARGET_USER" bash <<EOF
         trap "kill \$DBUS_SESSION_BUS_PID" EXIT
     fi
 
+    # terminal 的两个键标着已弃用，但 GNOME Shell 51 的 Alt+F2 按 Ctrl+回车“在终端里运行”仍然读取它们
     gsettings set org.gnome.desktop.default-applications.terminal exec 'ghostty'
     gsettings set org.gnome.desktop.default-applications.terminal exec-arg '-e'
-    gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal custom
-    gsettings set com.github.stunkymonkey.nautilus-open-any-terminal custom-local-command 'ghostty --working-directory=%s'
+    if pacman -T nautilus-open-any-terminal >/dev/null; then
+        gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal custom
+        gsettings set com.github.stunkymonkey.nautilus-open-any-terminal custom-local-command 'ghostty --working-directory=%s'
+    fi
     gsettings set org.gnome.settings-daemon.plugins.xsettings overrides "{'Gtk/IMModule':<'fcitx'>}"
 EOF
 
@@ -111,10 +102,17 @@ log "Configuring GNOME locale for user $TARGET_USER..."
 ACCOUNT_FILE="/var/lib/AccountsService/users/$TARGET_USER"
 ACCOUNT_DIR=$(dirname "$ACCOUNT_FILE")
 mkdir -p "$ACCOUNT_DIR"
-cat > "$ACCOUNT_FILE" <<EOF
+if grep -qs '^\[User\]' "$ACCOUNT_FILE"; then
+    # 文件里还有头像、上次使用的会话等设置，只替换语言这一行
+    sed -i -e '/^Languages=/d' -e '/^\[User\]/a Languages=zh_CN.UTF-8' "$ACCOUNT_FILE"
+else
+    cat > "$ACCOUNT_FILE" <<EOF
 [User]
 Languages=zh_CN.UTF-8
 EOF
+fi
+# 02a 建的标准文件夹是英文名，记录的语言也是英文。会话是中文，不改记录的话，每次登录都会弹窗询问要不要换成中文名
+echo zh_CN | as_user tee "$HOME_DIR/.config/user-dirs.locale" >/dev/null
 
 #=================================================
 # Step 4: Configure Shortcuts (修复：加入 D-Bus)
@@ -132,7 +130,7 @@ sudo -u "$TARGET_USER" bash <<EOF
     fi
     # =============================================
 
-    echo "   ➜ Applying shortcuts for user: $(whoami)..."
+    echo "   ➜ Applying shortcuts for user: $TARGET_USER..."
 
     # 1. 窗口管理
     SCHEMA="org.gnome.desktop.wm.keybindings"
@@ -213,11 +211,11 @@ EOF
 section "Step 5" "Install Extensions"
 log "Installing Extensions CLI..."
 
-EXT_CLI_PKGS="gnome-extensions-cli ttf-googlesanscode-nerd ttf-maplemono-nf-cn rime-wanxiang-gram-zh-hans"
-echo "$EXT_CLI_PKGS" >> "$VERIFY_LIST"
-sudo -u $TARGET_USER yay -S --noconfirm --needed --answerdiff=None --answerclean=None $EXT_CLI_PKGS
+EXT_CLI_PKGS="gnome-extensions-cli ttf-maplemono-nf-cn"
+install_optional_pkgs $EXT_CLI_PKGS
 
 EXTENSION_LIST=(
+    "user-theme@gnome-shell-extensions.gcampax.github.com"
     "arch-update@RaphaelRochet"
     "aztaskbar@aztaskbar.gitlab.com"
     "blur-my-shell@aunetx"
@@ -230,17 +228,37 @@ EXTENSION_LIST=(
     "middleclickclose@paolo.tranquilli.gmail.com"
     "steal-my-focus-window@steal-my-focus-window"
     "tilingshell@ferrarodomenico.com"
-    "user-theme@gnome-shell-extensions.gcampax.github.com"
     "kimpanel@kde.org"
     "rounded-window-corners@fxgn"
     "appindicatorsupport@rgcjonas.gmail.com"
 )
 log "Downloading extensions..."
-sudo -u $TARGET_USER gnome-extensions-cli install "${EXTENSION_LIST[@]}" 2>/dev/null
+# --filesystem：此时没有 GNOME 会话，直接下载解压到用户目录，并编译扩展的 schema。
+# 错误输出写进日志：每装一个扩展它都会提示一次无法重启 GNOME Shell。
+# 它下载时没有超时，查询任何一个扩展出错就一个也不装，失败时退出码还可能是 0，
+# 所以在这里限时，按文件检查结果，缺的再试，一共三次。
+# --foreground：不加的话按 Ctrl+C 停不下正在进行的下载。
+# -k 1：它收到 Ctrl+C 只跳过当前这个扩展，会接着装下一个，所以一秒后强制结束
+MISSING_EXTENSIONS=("${EXTENSION_LIST[@]}")
+for attempt in 1 2 3; do
+    log "Attempt $attempt of 3: ${#MISSING_EXTENSIONS[@]} extensions left, this can take up to 3 minutes..."
+    as_user timeout --foreground -k 1 3m gnome-extensions-cli --filesystem install "${MISSING_EXTENSIONS[@]}" 2>>"$TEMP_LOG_FILE"
+    MISSING_EXTENSIONS=()
+    for ext in "${EXTENSION_LIST[@]}"; do
+        [ -f "$HOME_DIR/.local/share/gnome-shell/extensions/$ext/metadata.json" ] || MISSING_EXTENSIONS+=("$ext")
+    done
+    [ ${#MISSING_EXTENSIONS[@]} -eq 0 ] && break
+done
+if [ ${#MISSING_EXTENSIONS[@]} -eq 0 ]; then
+    success "All ${#EXTENSION_LIST[@]} extensions installed."
+else
+    warn "${#MISSING_EXTENSIONS[@]} extensions were not installed: ${MISSING_EXTENSIONS[*]}"
+    warn "Install them later from https://extensions.gnome.org. After the installation, the log is in $HOME_DIR/Documents/log-shorin-arch-setup.txt."
+fi
 
 section "Step 5.2" "Enable GNOME Extensions"
 # 【核心修复】：为启用扩展添加 D-Bus 支持
-sudo -u "$TARGET_USER" bash <<EOF
+sudo -u "$TARGET_USER" bash -s -- "${EXTENSION_LIST[@]}" <<EOF
     # D-Bus Fix
     if [ -z "\$DBUS_SESSION_BUS_ADDRESS" ]; then
         eval \$(dbus-launch --sh-syntax)
@@ -266,45 +284,14 @@ sudo -u "$TARGET_USER" bash <<EOF
         fi
     }
 
-    # 数组遍历，更整洁
-    declare -a ext_array=(
-        "user-theme@gnome-shell-extensions.gcampax.github.com"
-        "arch-update@RaphaelRochet"
-        "aztaskbar@aztaskbar.gitlab.com"
-        "blur-my-shell@aunetx"
-        "caffeine@patapon.info"
-        "clipboard-indicator@tudmotu.com"
-        "color-picker@tuberry"
-        "desktop-cube@schneegans.github.com"
-        "fuzzy-application-search@mkhl.codeberg.page"
-        "lockkeys@vaina.lt"
-        "middleclickclose@paolo.tranquilli.gmail.com"
-        "steal-my-focus-window@steal-my-focus-window"
-        "tilingshell@ferrarodomenico.com"
-        "kimpanel@kde.org"
-        "rounded-window-corners@fxgn"
-        "appindicatorsupport@rgcjonas.gmail.com"
-    )
-
-    for ext in "\${ext_array[@]}"; do
+    for ext in "\$@"; do
         enable_extension "\$ext"
     done
-EOF
 
-# 编译扩展 Schema
-log "Compiling extension schemas..."
-chown -R $TARGET_USER:$TARGET_USER $HOME_DIR/.local/share/gnome-shell/extensions
-
-sudo -u "$TARGET_USER" bash <<EOF
-    EXT_DIR="$HOME_DIR/.local/share/gnome-shell/extensions"
-    echo "   ➜ Compiling schemas in \$EXT_DIR..."
-    if [ -d "\$EXT_DIR" ]; then
-        for dir in "\$EXT_DIR"/*; do
-            if [ -d "\$dir/schemas" ]; then
-                glib-compile-schemas "\$dir/schemas"
-            fi
-        done
-    fi
+    # Arch 更新扩展默认用 gnome-terminal 更新，这里没有安装它，改用 ghostty；更新完仍然等按回车再关闭。
+    # 扩展的 schema 不在系统目录里，gsettings 找不到，所以用 dconf 直接写
+    echo "   ➜ Setting the Arch update command to Ghostty..."
+    dconf write /org/gnome/shell/extensions/arch-update/update-cmd "'ghostty -e /bin/sh -c \"sudo pacman -Syu ; echo Done - Press enter to exit; read _\"'"
 EOF
 
 #=================================================
@@ -313,12 +300,14 @@ EOF
 section "Firefox" "Configuring Firefox GNOME Integration"
 
 FF_GNOME_PKGS="gnome-browser-connector"
-echo "$FF_GNOME_PKGS" >> "$VERIFY_LIST"
-exe sudo -u $TARGET_USER yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FF_GNOME_PKGS
+install_optional_pkgs $FF_GNOME_PKGS
 
 POL_DIR="/etc/firefox/policies"
-exe mkdir -p "$POL_DIR"
-echo '{
+if [ -e "$POL_DIR/policies.json" ]; then
+    log "$POL_DIR/policies.json already exists, leaving it unchanged."
+else
+    exe mkdir -p "$POL_DIR"
+    echo '{
   "policies": {
     "Extensions": {
       "Install": [
@@ -327,8 +316,9 @@ echo '{
     }
   }
 }' > "$POL_DIR/policies.json"
-exe chmod 755 "$POL_DIR" && exe chmod 644 "$POL_DIR/policies.json"
-log "Firefox policies updated."
+    exe chmod 755 "$POL_DIR" && exe chmod 644 "$POL_DIR/policies.json"
+    log "Firefox policies updated."
+fi
 
 #=================================================
 # Nautilus Fix
@@ -347,32 +337,34 @@ sudo -u $TARGET_USER mkdir -p $HOME_DIR/.config
 
 log "Copying dotfiles..."
 if [ -d "$GNOME_DOTFILES_DIR" ]; then
-    cp -rf "$GNOME_DOTFILES_DIR/." "$HOME_DIR/"
+    force_copy "$GNOME_DOTFILES_DIR/." "$HOME_DIR"
+    # 旧版脚本以 root 身份复制，这两个文件属于 root。内容没变时 force_copy 不会重写它们
+    chown -h "$TARGET_USER:" "$HOME_DIR/.vimrc" "$HOME_DIR/.gtkrc-2.0"
 else
     warn "Dotfiles directory not found: $GNOME_DOTFILES_DIR"
 fi
 
 as_user mkdir -p "$HOME_DIR/Templates"
 as_user touch "$HOME_DIR/Templates/new"
-# 修复：确保 new.sh 是用户所有，且内容正确
-sudo -u "$TARGET_USER" bash -c "echo '#!/usr/bin/env bash' > $HOME_DIR/Templates/new.sh"
-sudo -u "$TARGET_USER" chmod +x "$HOME_DIR/Templates/new.sh"
-
-log "Fixing permissions..."
-chown -R $TARGET_USER: $HOME_DIR/.config
-chown -R $TARGET_USER: $HOME_DIR/.local
+# 只在不存在时创建，重复运行时不清空用户改过的模板
+if [ ! -e "$HOME_DIR/Templates/new.sh" ]; then
+    sudo -u "$TARGET_USER" bash -c "echo '#!/usr/bin/env bash' > $HOME_DIR/Templates/new.sh"
+    sudo -u "$TARGET_USER" chmod +x "$HOME_DIR/Templates/new.sh"
+fi
 
 if command -v flatpak &>/dev/null; then
     sudo -u "$TARGET_USER" flatpak override --user --filesystem=xdg-config/fontconfig
 fi
 
 log "Installing shell tools..."
-SHELL_TOOLS_PKGS="thefuck starship eza fish zoxide jq timg imagemagick shorin-contrib-git bat shorin-proton-wrapper-git"
-echo "$SHELL_TOOLS_PKGS" >> "$VERIFY_LIST"
-exe as_user paru -S --noconfirm --needed $SHELL_TOOLS_PKGS
+SHELL_TOOLS_PKGS="starship eza fish zoxide yazi jq imagemagick shorin-contrib-git bat"
+install_desktop_pkgs $SHELL_TOOLS_PKGS
+install_optional_pkgs timg shorin-proton-wrapper-git litemiyu-bin
 
 as_user shorin link
-as_user litemiyu shellhook install --shell fish --replace
+if command -v litemiyu &>/dev/null; then
+    as_user litemiyu shellhook install --shell fish --replace
+fi
 
 
 
@@ -383,4 +375,3 @@ run_hide_desktop_file
 
 
 log "Installation Complete! Please reboot."
-cleanup_sudo
