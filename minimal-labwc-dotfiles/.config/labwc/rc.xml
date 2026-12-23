@@ -354,10 +354,22 @@
 
   <theme>
     <!-- 设置标题栏字体和大小 -->
-    <font place="ActiveWindow">Sans 11</font>
-    <font place="InactiveWindow">Sans 11</font>
-    <font place="MenuItem">Sans 11</font>
-    <font place="OnScreenDisplay">Sans 12</font>
+    <font place="ActiveWindow">
+      <name>Sans</name>
+      <size>11</size>
+    </font>
+    <font place="InactiveWindow">
+      <name>Sans</name>
+      <size>11</size>
+    </font>
+    <font place="MenuItem">
+      <name>Sans</name>
+      <size>11</size>
+    </font>
+    <font place="OnScreenDisplay">
+      <name>Sans</name>
+      <size>12</size>
+    </font>
   </theme>
 	
 </labwc_config>
