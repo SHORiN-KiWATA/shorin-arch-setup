@@ -2,8 +2,8 @@
 【可以查阅的文档】
 ArchWiki： https://wiki.archlinux.org/title/Main_page
 ShorinArch： https://shorin.xyz/wiki
-Shorin一键配置脚本： https://shorin.xyz/wiki/archsetu
-ShorinLabwc文档：https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/wiki/%E5%AE%89%E8%A3%85Labwc
+Shorin一键配置脚本： https://shorin.xyz/wiki/archsetup
+ShorinLabwc文档：https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/archlinux/%E5%AE%89%E8%A3%85Labwc.md
 Labwc官方文档：https://labwc.github.io/
 
 【重要按键】
@@ -48,7 +48,7 @@ suspend 挂起
 super+空格切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
 切换为中文后f4可以打开菜单。如果出现卡A的情况可以试试按shift解决。
 使用fcitx5-configtool可以对输入法进行细节配置
-如果输入法出现异常，看这个页面：https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/wiki/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95
+如果输入法出现异常，看这个页面：https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/archlinux/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95.md
 
 
 【有趣实用的TUI软件（基于终端的用户交互程序）】
