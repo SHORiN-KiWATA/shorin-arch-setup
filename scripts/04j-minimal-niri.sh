@@ -137,9 +137,6 @@ force_copy "$PARENT_DIR/resources/Minimal-Niri使用方法.txt" "$HOME_DIR"
 
 section "Final" "Cleanup & Boot Configuration"
 
-log "Cleaning up legacy TTY autologin configs..."
-rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
-
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
