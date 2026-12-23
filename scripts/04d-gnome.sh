@@ -111,6 +111,8 @@ else
 Languages=zh_CN.UTF-8
 EOF
 fi
+# 02a 建的标准文件夹是英文名，记录的语言也是英文。会话是中文，不改记录的话，每次登录都会弹窗询问要不要换成中文名
+echo zh_CN | as_user tee "$HOME_DIR/.config/user-dirs.locale" >/dev/null
 
 #=================================================
 # Step 4: Configure Shortcuts (修复：加入 D-Bus)
