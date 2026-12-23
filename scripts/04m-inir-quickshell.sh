@@ -94,13 +94,12 @@ fi
 # ==============================================================================
 #  autosatrt
 # ==============================================================================
-INIR_CONFIG_DIR="$HOME_DIR/.config/niri/config.d"
-INIR_AUTOSTART_CONFIG="$INIR_CONFIG_DIR/50-startup.kdl"
-INIR_ENV_CONFIG="$INIR_CONFIG_DIR/40-environment.kdl"
+# 上游留给用户的 niri 配置，最后加载，iNiR 更新时不会改动它。
+INIR_USER_CONFIG="$HOME_DIR/.config/niri/config.d/90-user-extra.kdl"
 
-if ! grep -q "+si:localuser:root" "$INIR_AUTOSTART_CONFIG"; then
-    log "Enabling DMS autostart in niri config.kdl..."
-    echo 'spawn-at-startup "xhost" "+si:localuser:root"' >> "$INIR_AUTOSTART_CONFIG"
+if ! grep -qs "+si:localuser:root" "$INIR_USER_CONFIG"; then
+    log "Adding xhost to $INIR_USER_CONFIG..."
+    echo 'spawn-at-startup "xhost" "+si:localuser:root"' | as_user tee -a "$INIR_USER_CONFIG" >/dev/null
 fi
 
 # iNiR 由 inir.service 启动，拿不到 niri environment 里的语言设置，这里单独设置，让面板显示中文。
@@ -120,13 +119,24 @@ as_user paru -S --noconfirm --needed rime-wanxiang-gram-zh-hans
 # fcitx5 is started by its XDG autostart entry (org.fcitx.Fcitx5.desktop). Don't add a
 # spawn-at-startup for it: a second instance racing the first leaves niri without an input method.
 
-if grep -q "^[[:space:]]*environment[[:space:]]*{" "$INIR_ENV_CONFIG"; then
+if grep -q 'XMODIFIERS "@im=fcitx"' "$INIR_USER_CONFIG"; then
+    log "Environment variables for fcitx already exist, skipping."
+elif grep -q "^[[:space:]]*environment[[:space:]]*{" "$INIR_USER_CONFIG"; then
     log "Existing environment block found. Injecting fcitx variables..."
-    if ! grep -q 'XMODIFIERS "@im=fcitx"' "$INIR_ENV_CONFIG"; then
-        sed -i '/^[[:space:]]*environment[[:space:]]*{/a \    XMODIFIERS "@im=fcitx"\n    QT_IM_MODULES "wayland;fcitx"\n    QT_IM_MODULE "fcitx"\n    SDL_IM_MODULE "fcitx"\n    LANG "zh_CN.UTF-8"    \nLANGUAGE "zh_CN.UTF-8"' "$INIR_ENV_CONFIG"
-    else
-        log "Environment variables for fcitx already exist, skipping."
-    fi
+    sed -i '/^[[:space:]]*environment[[:space:]]*{/a \    XMODIFIERS "@im=fcitx"\n    QT_IM_MODULES "wayland;fcitx"\n    QT_IM_MODULE "fcitx"\n    SDL_IM_MODULE "fcitx"\n    LANGUAGE "zh_CN.UTF-8"\n    LANG "zh_CN.UTF-8"' "$INIR_USER_CONFIG"
+else
+    log "Adding fcitx variables to $INIR_USER_CONFIG..."
+    as_user tee -a "$INIR_USER_CONFIG" >/dev/null << EOT
+
+environment {
+    XMODIFIERS "@im=fcitx"
+    QT_IM_MODULES "wayland;fcitx"
+    QT_IM_MODULE "fcitx"
+    SDL_IM_MODULE "fcitx"
+    LANGUAGE "zh_CN.UTF-8"
+    LANG "zh_CN.UTF-8"
+}
+EOT
 fi
 
 chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
