@@ -287,10 +287,8 @@ else
             echo "GRUB_THEME=\"$THEME_PATH\"" >> "$GRUB_CONF"
         fi
         
-        # 文本终端不显示主题。Arch 自带的写法没有引号
-        if grep -qE '^GRUB_TERMINAL_OUTPUT="?console"?$' "$GRUB_CONF"; then
-            exe sed -i 's/^GRUB_TERMINAL_OUTPUT=/#&/' "$GRUB_CONF"
-        fi
+        # 文本终端不显示主题
+        exe sed -i -E "s/^GRUB_TERMINAL(_OUTPUT)?=[\"']?console[\"']?[[:space:]]*(#.*)?$/#&/" "$GRUB_CONF"
         
         if ! grep -q "^GRUB_GFXMODE=" "$GRUB_CONF"; then
             echo 'GRUB_GFXMODE=auto' >> "$GRUB_CONF"
