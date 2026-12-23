@@ -24,7 +24,7 @@ fi
 # /tmp/shorin_install_user stays: a resumed run must keep the same target user
 # (02a-user.sh clears it on a fresh run).
 cleanup() {
-    rm -f /etc/sudoers.d/99_shorin_installer_temp /etc/sudoers.d/99_shorin_installer_apps
+    rm -f /etc/sudoers.d/99_shorin_installer_temp
     tput cnorm
 }
 trap cleanup EXIT
@@ -396,6 +396,9 @@ else
     exit 1
 fi
 
+# The command from the README downloads everything again and starts from the beginning
+RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh"
+
 # --- Module Loop ---
 for module in "${MODULES[@]}"; do
     [[ -z "$module" ]] && continue
@@ -427,14 +430,21 @@ for module in "${MODULES[@]}"; do
         success "Module $module completed."
     elif [ $exit_code -eq 130 ]; then
         echo ""
-        warn "Script interrupted by user (Ctrl+C)."
-        log "Exiting without rollback. You can resume later."
+        log "Script interrupted by user (Ctrl+C)."
+        # Ctrl+C can end yay and sudo while pacman still finishes writing the current package.
+        # Without this, the next run would find the database locked.
+        for _ in {1..120}; do
+            pgrep -x pacman >/dev/null || break
+            sleep 1
+        done
+        log "$RESUME_HINT"
         exit 130
     else
         write_log "FATAL" "Module $module failed with exit code $exit_code"
         # Something is missing from the desktop: install it again next time, not only check again.
         if [ "$module" == "05-verify-desktop.sh" ]; then sed -i '/^04/d' "$STATE_FILE"; fi
         error "Module execution failed."
+        log "$RESUME_HINT"
         exit 1
     fi
 done
