@@ -121,10 +121,15 @@ log "Configuring GNOME locale for user $TARGET_USER..."
 ACCOUNT_FILE="/var/lib/AccountsService/users/$TARGET_USER"
 ACCOUNT_DIR=$(dirname "$ACCOUNT_FILE")
 mkdir -p "$ACCOUNT_DIR"
-cat > "$ACCOUNT_FILE" <<EOF
+if grep -qs '^\[User\]' "$ACCOUNT_FILE"; then
+    # 文件里还有头像、上次使用的会话等设置，只替换语言这一行
+    sed -i -e '/^Languages=/d' -e '/^\[User\]/a Languages=zh_CN.UTF-8' "$ACCOUNT_FILE"
+else
+    cat > "$ACCOUNT_FILE" <<EOF
 [User]
 Languages=zh_CN.UTF-8
 EOF
+fi
 
 #=================================================
 # Step 4: Configure Shortcuts (修复：加入 D-Bus)
