@@ -97,15 +97,36 @@ fi
 # ------------------------------------------------------------------------------
 section "Safety Net" "GRUB Btrfs Environment Block"
 
-if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
+if [ -f "/etc/default/grub" ] && [ -d /boot/grub ] && command -v grub-mkconfig >/dev/null 2>&1; then
     UKI_ENABLED=false
     if grep -qsE '^[[:space:]]*[[:alnum:]_]+_uki[[:space:]]*=' /etc/mkinitcpio.d/*.preset 2>/dev/null ||
     grep -qsE '^[[:space:]]*layout[[:space:]]*=[[:space:]]*uki([[:space:]]|$)' /etc/kernel/install.conf 2>/dev/null; then
         UKI_ENABLED=true
     fi
     
+    # Btrfs 不像 FAT 那样能被 GRUB 就地写入，必须先写一次 grubenv，
+    # 让 grubenv 里预留出环境块（env_block），savedefault 才能真正落盘。
+    # grub-set-default 0 顺带把默认项设为菜单第一项，和 GRUB_DEFAULT=saved 配套。
+    # 若 /boot/grub 不在 Btrfs 上（例如 ESP 挂在 /boot），GRUB 本就能直接写，无需处理。
+    CAN_SAVE_DEFAULT=true
+    GRUB_DIR_FSTYPE=$(findmnt -n -o FSTYPE -T /boot/grub 2>/dev/null)
+
+    if [ "$GRUB_DIR_FSTYPE" == "btrfs" ] && command -v grub-editenv >/dev/null 2>&1; then
+        log "Initializing Btrfs GRUB environment block..."
+        exe grub-set-default 0
+        
+        if grub-editenv - list 2>/dev/null | grep -q "^env_block="; then
+            success "Environment block reserved. GRUB savedefault is functional."
+        else
+            # Btrfs 在 LUKS、LVM 或 RAID 上时 GRUB 不预留，开了 savedefault 每次启动都会报错
+            CAN_SAVE_DEFAULT=false
+        fi
+    fi
+    
     if [ "$UKI_ENABLED" = true ]; then
         log "UKI configuration detected. Skipping GRUB savedefault configuration."
+    elif [ "$CAN_SAVE_DEFAULT" = false ]; then
+        log "GRUB cannot write to this disk layout. Skipping GRUB savedefault configuration."
     else
         log "Enabling GRUB boot entry memory (savedefault)..."
         sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub
@@ -119,23 +140,6 @@ if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
     # 【关键】这里生成的是最干净的、没有快照菜单的 grub.cfg
     log "Regenerating Pristine GRUB Config..."
     exe grub-mkconfig -o /boot/grub/grub.cfg
-    
-    # Btrfs 不像 FAT 那样能被 GRUB 就地写入，必须先写一次 grubenv，
-    # 让 grubenv 里预留出环境块（env_block），savedefault 才能真正落盘。
-    # grub-set-default 0 顺带把默认项设为菜单第一项，和 GRUB_DEFAULT=saved 配套。
-    # 若 /boot/grub 不在 Btrfs 上（例如 ESP 挂在 /boot），GRUB 本就能直接写，无需处理。
-    GRUB_DIR_FSTYPE=$(findmnt -n -o FSTYPE -T /boot/grub 2>/dev/null)
-
-    if [ "$GRUB_DIR_FSTYPE" == "btrfs" ] && command -v grub-editenv >/dev/null 2>&1; then
-        log "Initializing Btrfs GRUB environment block..."
-        exe grub-set-default 0
-        
-        if grub-editenv - list 2>/dev/null | grep -q "^env_block="; then
-            success "Environment block reserved. GRUB savedefault is functional."
-        else
-            warn "No env_block reserved in /boot/grub/grubenv."
-        fi
-    fi
 fi
 
 # ------------------------------------------------------------------------------
