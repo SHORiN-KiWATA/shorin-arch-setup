@@ -35,6 +35,20 @@ info_kv "Target" "$TARGET_USER"
 # DM Check
 check_dm_conflict
 
+# --- Temporary Sudo Privileges ---
+log "Granting temporary sudo privileges..."
+SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
+echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
+chmod 440 "$SUDO_TEMP_FILE"
+
+cleanup_sudo() {
+    if [[ -f "$SUDO_TEMP_FILE" ]]; then
+        rm -f "$SUDO_TEMP_FILE"
+        log "Security: Temporary sudo privileges revoked."
+    fi
+}
+trap cleanup_sudo EXIT
+
 log "Target user for DMS installation: $TARGET_USER"
 
 # 下载并执行安装脚本
@@ -47,13 +61,13 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
     log "Executing DMS installer as user ($TARGET_USER)..."
-    log "NOTE: The installer is interactive. Choose niri as the window manager: the input method, file manager and screen sharing are only configured for niri."
-    # duxinstall 的界面在安装失败、用户中途退出时也返回 0，所以还要检查 dms 命令是否存在。
-    if runuser -u "$TARGET_USER" -- env DMS_PRIVESC=sudo bash -c "cd ~ && $INSTALLER_SCRIPT" && command -v dms &>/dev/null; then
+    # 给出 --compositor 和 --term 后 duxinstall 会无人值守运行，可选组件（包括登录管理器 dux-greeter）默认不安装。
+    if as_user bash -c "cd ~ && $INSTALLER_SCRIPT --compositor niri --term kitty --yes" \
+        && command -v dms &>/dev/null && command -v niri &>/dev/null; then
         success "DMS installed successfully."
     else
         error "FATAL: The official DMS installer did not finish. You may need to install it manually."
-        write_log "FATAL" "DMS installer failed or dms command missing."
+        write_log "FATAL" "DMS installer failed, or dms/niri command missing."
         exit 1
     fi
     rm -f "$INSTALLER_SCRIPT"
@@ -76,27 +90,12 @@ if [[ -L "$DMS_AUTOSTART_LINK" ]]; then
     rm -f "$DMS_AUTOSTART_LINK"
 fi
 
-DMS_NIRI_INSTALLED="false"
-
-if command -v niri &>/dev/null; then
-    DMS_NIRI_INSTALLED="true"
-    if [[ ! -f "$DMS_NIRI_CONFIG_FILE" ]]; then
-        error "FATAL: $DMS_NIRI_CONFIG_FILE not found. The DMS installer quit before deploying its niri config."
-        write_log "FATAL" "DMS niri config missing."
-        exit 1
-    fi
+if ! grep -E -q "^[[:space:]]*spawn-at-startup.*dms.*run" "$DMS_NIRI_CONFIG_FILE"; then
+    log "Enabling DMS autostart in niri config.kdl..."
+    echo 'spawn-at-startup "dms" "run"' >> "$DMS_NIRI_CONFIG_FILE"
+    echo 'spawn-at-startup "xhost" "+si:localuser:root"' >> "$DMS_NIRI_CONFIG_FILE"
 else
-    log "No Niri session detected; skipping compositor-specific DMS customizations."
-fi
-
-if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
-    if ! grep -E -q "^[[:space:]]*spawn-at-startup.*dms.*run" "$DMS_NIRI_CONFIG_FILE"; then
-        log "Enabling DMS autostart in niri config.kdl..."
-        echo 'spawn-at-startup "dms" "run"' >> "$DMS_NIRI_CONFIG_FILE"
-        echo 'spawn-at-startup "xhost" "+si:localuser:root"' >> "$DMS_NIRI_CONFIG_FILE"
-    else
-        log "DMS autostart already exists in niri config.kdl, skipping."
-    fi
+    log "DMS autostart already exists in niri config.kdl, skipping."
 fi
 
 # ==============================================================================
@@ -104,20 +103,19 @@ fi
 # ==============================================================================
 section "Config" "input method"
 
-if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
-    # fcitx5 is started by its XDG autostart entry (org.fcitx.Fcitx5.desktop). Don't add a
-    # spawn-at-startup for it: a second instance racing the first leaves niri without an input method.
+# fcitx5 is started by its XDG autostart entry (org.fcitx.Fcitx5.desktop). Don't add a
+# spawn-at-startup for it: a second instance racing the first leaves niri without an input method.
 
-    if grep -q "^[[:space:]]*environment[[:space:]]*{" "$DMS_NIRI_CONFIG_FILE"; then
-        log "Existing environment block found. Injecting fcitx variables..."
-        if ! grep -q 'XMODIFIERS "@im=fcitx"' "$DMS_NIRI_CONFIG_FILE"; then
-            sed -i '/^[[:space:]]*environment[[:space:]]*{/a \    LC_CTYPE "en_US.UTF-8"\n    XMODIFIERS "@im=fcitx"\n    QT_IM_MODULES "wayland;fcitx"\n    QT_IM_MODULE "fcitx"\n    SDL_IM_MODULE "fcitx"\n    LANG "zh_CN.UTF-8"' "$DMS_NIRI_CONFIG_FILE"
-        else
-            log "Environment variables for fcitx already exist, skipping."
-        fi
+if grep -q "^[[:space:]]*environment[[:space:]]*{" "$DMS_NIRI_CONFIG_FILE"; then
+    log "Existing environment block found. Injecting fcitx variables..."
+    if ! grep -q 'XMODIFIERS "@im=fcitx"' "$DMS_NIRI_CONFIG_FILE"; then
+        sed -i '/^[[:space:]]*environment[[:space:]]*{/a \    LC_CTYPE "en_US.UTF-8"\n    XMODIFIERS "@im=fcitx"\n    QT_IM_MODULES "wayland;fcitx"\n    QT_IM_MODULE "fcitx"\n    SDL_IM_MODULE "fcitx"\n    LANG "zh_CN.UTF-8"' "$DMS_NIRI_CONFIG_FILE"
     else
-        log "No environment block found. Appending new block..."
-        cat << EOT >> "$DMS_NIRI_CONFIG_FILE"
+        log "Environment variables for fcitx already exist, skipping."
+    fi
+else
+    log "No environment block found. Appending new block..."
+    cat << EOT >> "$DMS_NIRI_CONFIG_FILE"
 
 environment {
     LC_CTYPE "en_US.UTF-8"
@@ -129,60 +127,48 @@ environment {
     LANG "zh_CN.UTF-8"
 }
 EOT
-    fi
-    
-    chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
-    
-    force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
 fi
+
+chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
+
+force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
+
 # ==============================================================================
 # filemanager
 # ==============================================================================
 section "Config" "file manager"
 
-if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
-    log "DMS niri detected, configuring nautilus"
-    FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exec file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow rime-wanxiang-gram-zh-hans"
-    echo "$FM_PKGS" >> "$VERIFY_LIST"
-    exe as_user paru -S --noconfirm --needed $FM_PKGS
-    # 默认终端处理：用户在 DMS 安装器里选的终端记录在 90-dms.conf
-    DMS_TERMINAL=$(sed -n 's/^TERMINAL=//p' "$HOME_DIR/.config/environment.d/90-dms.conf")
-    case "$DMS_TERMINAL" in
-        ghostty) DMS_TERMINAL_DESKTOP="com.mitchellh.ghostty.desktop" ;;
-        alacritty) DMS_TERMINAL_DESKTOP="Alacritty.desktop" ;;
-        *) DMS_TERMINAL="kitty"; DMS_TERMINAL_DESKTOP="kitty.desktop" ;;
-    esac
-    if ! grep -qs "$DMS_TERMINAL_DESKTOP" "$HOME_DIR/.config/xdg-terminals.list"; then
-        echo "$DMS_TERMINAL_DESKTOP" | as_user tee -a "$HOME_DIR/.config/xdg-terminals.list" >/dev/null
-    fi
-    
-    # if [ ! -f /usr/local/bin/gnome-terminal ] || [ -L /usr/local/bin/gnome-terminal ]; then
-    #   exe ln -sf /usr/bin/kitty /usr/local/bin/gnome-terminal
-    # fi
-    sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal "$DMS_TERMINAL"
-    
-    as_user mkdir -p "$HOME_DIR/Templates"
-    as_user touch "$HOME_DIR/Templates/new"
-    as_user touch "$HOME_DIR/Templates/new.sh"
-    if ! grep -q '^#!' "$HOME_DIR/Templates/new.sh"; then
-        as_user bash -c "echo '#!/bin/bash' >> '$HOME_DIR/Templates/new.sh'"
-    fi
-    chown -R "$TARGET_USER:" "$HOME_DIR/Templates"
-    
-    configure_nautilus_user
-    
+log "Configuring nautilus"
+FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exec file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow rime-wanxiang-gram-zh-hans"
+echo "$FM_PKGS" >> "$VERIFY_LIST"
+exe as_user paru -S --noconfirm --needed $FM_PKGS
+# 默认终端处理
+if ! grep -qs "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
+    echo 'kitty.desktop' | as_user tee -a "$HOME_DIR/.config/xdg-terminals.list" >/dev/null
 fi
+
+# if [ ! -f /usr/local/bin/gnome-terminal ] || [ -L /usr/local/bin/gnome-terminal ]; then
+#   exe ln -sf /usr/bin/kitty /usr/local/bin/gnome-terminal
+# fi
+sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
+
+as_user mkdir -p "$HOME_DIR/Templates"
+as_user touch "$HOME_DIR/Templates/new"
+as_user touch "$HOME_DIR/Templates/new.sh"
+if ! grep -q '^#!' "$HOME_DIR/Templates/new.sh"; then
+    as_user bash -c "echo '#!/bin/bash' >> '$HOME_DIR/Templates/new.sh'"
+fi
+chown -R "$TARGET_USER:" "$HOME_DIR/Templates"
+
+configure_nautilus_user
 
 # ==============================================================================
 #  screenshare
 # ==============================================================================
 section "Config" "screenshare"
 
-if [[ "$DMS_NIRI_INSTALLED" == "true" ]]; then
-    log "DMS niri detected, configuring xdg-desktop-portal"
-    echo "xdg-desktop-portal-gnome" >> "$VERIFY_LIST"
-    exe pacman -S --noconfirm --needed xdg-desktop-portal-gnome
-fi
+echo "xdg-desktop-portal-gnome" >> "$VERIFY_LIST"
+exe pacman -S --noconfirm --needed xdg-desktop-portal-gnome
 
 # ==============================================================================
 #  Dispaly Manager
@@ -195,8 +181,6 @@ rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
     warn "You will need to start your session manually from the TTY."
-elif [[ -L /etc/systemd/system/display-manager.service ]]; then
-    log "The DMS installer has already enabled a display manager (dux-greeter), skipping ly."
 else
     setup_ly
 fi
