@@ -82,10 +82,10 @@ fi
 
 # --- 7. Tools ---
 section "Minimal Labwc" "Tools"
-TOOLS_PKGS=(imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp)
+TOOLS_PKGS=(imv cliphist wl-clipboard shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp)
 install_desktop_pkgs "${TOOLS_PKGS[@]}"
 # 没有也不影响使用桌面，装不上只警告
-OPTIONAL_PKGS=(linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
+OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
 install_optional_pkgs "${OPTIONAL_PKGS[@]}"
 
 # --- GTK 主题 ---
