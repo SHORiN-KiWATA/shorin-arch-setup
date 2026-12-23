@@ -50,7 +50,10 @@ cleanup_sudo() {
     fi
 }
 
-trap cleanup_sudo EXIT INT TERM
+trap cleanup_sudo EXIT
+# 用 130 退出，install.sh 才知道是用户中断；不退出的话脚本会带着被撤销的 sudo 继续执行
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # 记入 Verify 列表并安装。失败就停止，重新运行 install.sh 时会再执行一遍本模块
 install_pkgs() {
