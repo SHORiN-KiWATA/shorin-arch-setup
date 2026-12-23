@@ -58,6 +58,15 @@ trap cleanup_sudo EXIT
 
 AUR_HELPER="paru"
 
+# 记入核对清单，只安装还没有满足的。用户可能已经装了提供同名软件包的其他版本
+# （例如 niri 的分支版），直接安装会冲突
+install_pkgs() {
+    echo "$*" >> "$VERIFY_LIST"
+    local missing
+    mapfile -t missing < <(pacman -T "$@")
+    [[ ${#missing[@]} -eq 0 ]] || exe as_user "$AUR_HELPER" -S --noconfirm --needed "${missing[@]}" || exit 1
+}
+
 # --- 1. Dotfiles ---
 section "Minimal Labwc" "Dotfiles"
 force_copy "$PARENT_DIR/minimal-labwc-dotfiles/." "$HOME_DIR" || exit 1
@@ -72,21 +81,17 @@ as_user sed -i "s#/home/shorin#$HOME_DIR#g" "$HOME_DIR/.config/xfce4/xfconf/xfce
 # --- 4. Core Components ---
 section "Minimal Labwc" "Core Components"
 LABWC_PKGS=(labwc xdg-desktop-portal-wlr fuzzel waybar mako swaybg waypaper polkit-gnome wlr-randr qt5-wayland qt6-wayland brightnessctl xorg-xhost)
-echo "${LABWC_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${LABWC_PKGS[@]}" || exit 1
+install_pkgs "${LABWC_PKGS[@]}"
 
 # --- 5. Terminal ---
 section "Minimal Labwc" "Terminal"
 TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat yazi xdg-terminal-exec)
-echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}" || exit 1
+install_pkgs "${TERMINAL_PKGS[@]}"
 
 # --- 6. File Manager ---
 section "Minimal Labwc" "File Manager"
 FM_PKGS2=(xdg-desktop-portal-gtk gnome-keyring thunar tumbler poppler-glib thunar-archive-plugin file-roller thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf icoextract python-pillow)
-echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
-
-exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}" || exit 1
+install_pkgs "${FM_PKGS2[@]}"
 
 log "Deploying wallpapers..."
 WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
@@ -99,11 +104,8 @@ fi
 
 # --- 7. Tools ---
 section "Minimal Labwc" "Tools"
-TOOLS_PKGS=(imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
-# 已经装了正式版时不再装 -git 版，两者互相冲突
-pacman -T linuxqq-wayland-fix >/dev/null || TOOLS_PKGS+=(linuxqq-wayland-fix-git)
-echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
+TOOLS_PKGS=(linuxqq-wayland-fix imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
+install_pkgs "${TOOLS_PKGS[@]}"
 
 as_user shorin link || exit 1
 

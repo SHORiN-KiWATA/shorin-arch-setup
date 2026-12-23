@@ -58,6 +58,15 @@ trap cleanup_sudo EXIT
 
 AUR_HELPER="paru"
 
+# 记入核对清单，只安装还没有满足的。用户可能已经装了提供同名软件包的其他版本
+# （例如 niri 的分支版），直接安装会冲突
+install_pkgs() {
+    echo "$*" >> "$VERIFY_LIST"
+    local missing
+    mapfile -t missing < <(pacman -T "$@")
+    [[ ${#missing[@]} -eq 0 ]] || exe as_user "$AUR_HELPER" -S --noconfirm --needed "${missing[@]}" || exit 1
+}
+
 # --- 1. Dotfiles ---
 section "Minimal Niri" "Dotfiles"
 force_copy "$PARENT_DIR/minimal-niri-dotfiles/." "$HOME_DIR" || exit 1
@@ -79,30 +88,22 @@ fi
 
 # --- 4. Core Components ---
 section "Minimal Niri" "Core Components"
-NIRI_PKGS=(niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
-# 已经装了正式版时不再装 -git 版，两者互相冲突
-pacman -T linuxqq-wayland-fix >/dev/null || NIRI_PKGS+=(linuxqq-wayland-fix-git)
-echo "${NIRI_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${NIRI_PKGS[@]}" || exit 1
+NIRI_PKGS=(linuxqq-wayland-fix niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
+install_pkgs "${NIRI_PKGS[@]}"
 
 # --- 5. Terminal ---
 section "Minimal Niri" "Terminal"
 TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat yazi)
-echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}" || exit 1
+install_pkgs "${TERMINAL_PKGS[@]}"
 
 # --- 6. File Manager ---
 section "Minimal Niri" "File Manager"
 FM_PKGS1=(ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow)
 FM_PKGS2=(xdg-desktop-portal-gtk thunar tumbler poppler-glib thunar-archive-plugin thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf)
-echo "${FM_PKGS1[*]}" >> "$VERIFY_LIST"
-echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
+install_pkgs "${FM_PKGS1[@]}"
+install_pkgs "${FM_PKGS2[@]}"
 
-exe pacman -S --noconfirm --needed "${FM_PKGS1[@]}" || exit 1
-exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}" || exit 1
-
-echo "xdg-terminal-exec" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed xdg-terminal-exec || exit 1
+install_pkgs xdg-terminal-exec
 
 # 修复：如果不包含 foot，则追加
 XDG_TERMS_LIST="$HOME_DIR/.config/xdg-terminals.list"
@@ -119,8 +120,7 @@ configure_nautilus_user
 # --- 7. Tools ---
 section "Minimal Niri" "Tools"
 TOOLS_PKGS=(imv cliphist opencode wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
-echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
+install_pkgs "${TOOLS_PKGS[@]}"
 
 as_user shorin link || exit 1
 
