@@ -52,7 +52,8 @@ cleanup() {
     # 看 setup 最后写的 90-user-extra.kdl：它先写 config.kdl，再写 config.d 里的文件，正好在中间停下时，config.kdl
     # 引用的文件还不全。也不能看目录：DMS 还在运行时，改一次布局就会重新建出它，里面只有 DMS 刚写的文件。
     # 上游以后改了这个文件名的话，没有装完时每次都会还原，原来的桌面仍然能用。装完之后 NIRI_BACKUP_DIR 会清空，不会还原。
-    if [[ -e "$NIRI_BACKUP_DIR/niri" && ! -e "$NIRI_CONFIG_DIR/config.d/90-user-extra.kdl" ]]; then
+    # -L：用户的 niri 目录可能是相对路径的软链接（例如 stow 建的），移进备份目录后指不到东西，-e 会当成不存在。
+    if [[ ( -L "$NIRI_BACKUP_DIR/niri" || -e "$NIRI_BACKUP_DIR/niri" ) && ! -e "$NIRI_CONFIG_DIR/config.d/90-user-extra.kdl" ]]; then
         log "Restoring your previous niri config and panel..."
         if [[ -e "$NIRI_CONFIG_DIR" ]]; then
             exe as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/niri.new"
@@ -92,7 +93,7 @@ NIRI_CONFIG_DIR="$HOME_DIR/.config/niri"
 NIRI_WANTS_DIR="$HOME_DIR/.config/systemd/user/niri.service.wants"
 if ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CONFIG_DIR/config.kdl"; then
     DMS_SERVICE=$(readlink "$NIRI_WANTS_DIR/dms.service")
-    if [[ -e "$NIRI_CONFIG_DIR" ]]; then
+    if [[ -L "$NIRI_CONFIG_DIR" || -e "$NIRI_CONFIG_DIR" ]]; then
         NIRI_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config"
         if ! { as_user mkdir -p "$NIRI_BACKUP_DIR" && as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/"; }; then
             error "Failed to move $NIRI_CONFIG_DIR to $NIRI_BACKUP_DIR."
