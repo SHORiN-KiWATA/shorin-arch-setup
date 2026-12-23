@@ -235,7 +235,8 @@ section "Step 4/4" "Enable Display Manager"
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
-    if ! exe systemctl enable plasmalogin; then
+    # --force：旧登录管理器卸载后可能留下失效的 display-manager.service 链接，不加会启用失败
+    if ! exe systemctl enable --force plasmalogin; then
         error "Failed to enable plasmalogin. The system would boot to a TTY."
         exit 1
     fi
