@@ -453,6 +453,7 @@ wait_for_pacman() {
 #   - 用 -dd 不检查依赖，因为中断时可能还有依赖没有装上。失败只警告，下次运行再试。
 #   - just_now：刚按了 Ctrl+C。pacman 先记 completed 再运行钩子，钩子被 Ctrl+C 杀掉时日志里看不出来，所以一分钟
 #     内装完、后面没有再运行过 pacman 的也算。system_upgrade 的 pacman -Su 收不到 Ctrl+C，不算。
+#   - 只看最近 30 天的日志。更早的中断，包文件多半已经清掉，每次运行都会警告，却没有办法补做。
 finish_interrupted_packages() {
     local name version file names=() files=() missing=() just_now=0
     wait_for_pacman
@@ -469,8 +470,9 @@ finish_interrupted_packages() {
             fi
         done
         missing+=("$name")
-    done < <(awk -v just_now="$just_now" '
+    done < <(awk -v just_now="$just_now" -v oldest="$(date -d '30 days ago' '+[%FT%T%z]')" '
         FNR == NR { installed[$1] = $2; next }
+        $1 < oldest { next }
         $2 == "[PACMAN]" && $3 == "Running" {
             delete last
             protected = /Running .pacman -Su /
@@ -494,7 +496,7 @@ finish_interrupted_packages() {
         }' <(pacman -Q) /var/log/pacman.log)
 
     if [ ${#files[@]} -gt 0 ]; then
-        log "The installation of ${#files[@]} package(s) was interrupted. Installing them again to finish their setup, please wait..."
+        log "The installation of ${#files[@]} package(s) was interrupted. Installing them again to finish their setup. Do not turn off the computer, please wait..."
         setsid -w pacman -Udd --noconfirm "${files[@]}" || missing+=("${names[@]}")
     fi
     if [ ${#missing[@]} -gt 0 ]; then
