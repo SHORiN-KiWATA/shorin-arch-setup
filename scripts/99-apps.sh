@@ -163,7 +163,7 @@ if [ ${#APPS[@]} -gt 0 ]; then
 
     # The desktop took a while to install. If the mirrors changed since the databases
     # were synced, downloads fail.
-    if exe pacman -Syu --noconfirm; then
+    if system_upgrade; then
         install_optional_pkgs "${APPS[@]}"
     else
         # Installing new packages now would be a partial upgrade
