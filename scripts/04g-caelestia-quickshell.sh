@@ -85,27 +85,6 @@ chown -R "$TARGET_USER:" "$WALLPAPER_SOURCE_DIR"
 as_user mkdir -p "$WALLPAPER_DIR"
 force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
 
-# path.txt holds the current wallpaper. If it exists, the user has already chosen one.
-if [ ! -s "$HOME_DIR/.local/state/caelestia/wallpaper/path.txt" ]; then
-    log "Setting the initial wallpaper..."
-    if exe as_user env -C "$HOME_DIR" dbus-run-session -- caelestia wallpaper -f "$WALLPAPER_DIR/wallhaven-d88d53.png"; then
-        # Outside of Hyprland the CLI only writes the colours to current.conf, but Hyprland reads current.lua.
-        # Without a wallpaper the first login would fix that, so with one it has to be done here.
-        # Otherwise the window borders keep the colours of default.lua and don't match the shell.
-        SCHEME_CONF="$HOME_DIR/.config/hypr/scheme/current.conf"
-        SCHEME_LUA="$HOME_DIR/.config/hypr/scheme/current.lua"
-        if [ -f "$SCHEME_CONF" ] && [ ! -e "$SCHEME_LUA" ]; then
-            {
-                echo "return {"
-                sed -n 's/^\$\([A-Za-z0-9_]*\) = \([0-9A-Fa-f]*\)$/  \1 = "\2",/p' "$SCHEME_CONF"
-                echo "}"
-            } | as_user tee "$SCHEME_LUA" >/dev/null
-        fi
-    else
-        warn "Failed to set the initial wallpaper. Caelestia will show its own default wallpaper."
-    fi
-fi
-
 # ==============================================================================
 #  file manager
 # ==============================================================================
