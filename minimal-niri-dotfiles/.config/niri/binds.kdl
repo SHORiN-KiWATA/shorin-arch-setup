@@ -362,6 +362,6 @@ binds {
 
     // The quit action will show a confirmation dialog to avoid accidental exits.
     Mod+Shift+E hotkey-overlay-title="退出niri Quit niri" { quit; }
-    Mod+Alt+P  hotkey-overlay-title="锁屏并休眠 Lock and suspend" { spawn "~/.config/niri/scripts/lock-suspend"; }
+    Mod+Alt+P  hotkey-overlay-title="锁屏并挂起 Lock and suspend" { spawn "~/.config/niri/scripts/lock-suspend"; }
 
 }
