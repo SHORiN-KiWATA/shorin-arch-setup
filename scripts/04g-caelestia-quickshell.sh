@@ -90,10 +90,6 @@ exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FM
 # ==============================================================================
 section "Config" "language & input method"
 
-IM_PKGS="rime-wanxiang-gram-zh-hans"
-echo "$IM_PKGS" >> "$VERIFY_LIST"
-exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $IM_PKGS
-
 # Keep the fcitx5 setup of a user who already has one
 if [ ! -f "$HOME_DIR/.config/fcitx5/profile" ]; then
     chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"

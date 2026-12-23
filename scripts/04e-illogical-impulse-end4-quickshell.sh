@@ -85,10 +85,6 @@ fi
 # ==============================================================================
 section "Config" "language & input method"
 
-IM_PKGS="rime-wanxiang-gram-zh-hans"
-echo "$IM_PKGS" >> "$VERIFY_LIST"
-exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $IM_PKGS
-
 # 用户已经配置过 fcitx5 时不覆盖
 if [ ! -f "$HOME_DIR/.config/fcitx5/profile" ]; then
     chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
