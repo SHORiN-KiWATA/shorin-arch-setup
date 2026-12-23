@@ -82,11 +82,9 @@ exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}" || exit 
 
 # --- 6. File Manager ---
 section "Minimal Labwc" "File Manager"
-FM_PKGS2=(xdg-desktop-portal-gtk polkit-gnome gnome-keyring thunar tumbler poppler-glib thunar-archive-plugin file-roller thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf icoextract python-pillow)
-# echo "${FM_PKGS1[*]}" >> "$VERIFY_LIST"
+FM_PKGS2=(xdg-desktop-portal-gtk gnome-keyring thunar tumbler poppler-glib thunar-archive-plugin file-roller thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf icoextract python-pillow)
 echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
 
-# exe pacman -S --noconfirm --needed "${FM_PKGS1[@]}"
 exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}" || exit 1
 
 log "Deploying wallpapers..."
@@ -108,7 +106,7 @@ as_user shorin link
 
 # --- 8. Flatpak Overrides ---
 if command -v flatpak &>/dev/null; then
-    section "Minimal Niri" "Flatpak Config"
+    section "Minimal Labwc" "Flatpak Config"
     as_user flatpak override --user --filesystem=xdg-data/themes
     as_user flatpak override --user --filesystem="$HOME_DIR/.themes"
     as_user flatpak override --user --filesystem=xdg-config/gtk-4.0
@@ -122,7 +120,6 @@ force_copy "$PARENT_DIR/resources/Minimal-Labwc使用方法.txt" "$HOME_DIR"
 
 section "Final" "Cleanup & Boot Configuration"
 
-log "Cleaning up legacy TTY autologin configs..."
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
     warn "You will need to start your session manually from the TTY."

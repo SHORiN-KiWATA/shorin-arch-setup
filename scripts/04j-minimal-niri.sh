@@ -70,7 +70,6 @@ fi
 
 # --- 3. Niri output.kdl ---
 OUTPUT_KDL="$HOME_DIR/.config/niri/output.kdl"
-# 注意: DOTFILES_REPO 需确保在 00-utils.sh 或外部已定义
 if [[ "$TARGET_USER" != "shorin" ]]; then
     as_user touch "$OUTPUT_KDL"
 else
@@ -112,7 +111,6 @@ if ! grep -qs "foot" "$XDG_TERMS_LIST"; then
 fi
 
 sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal foot
-# 注意: 确保 configure_nautilus_user 在 00-utils.sh 中已定义
 configure_nautilus_user
 
 # --- 7. Tools ---
