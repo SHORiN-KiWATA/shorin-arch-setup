@@ -402,12 +402,13 @@ log "Ensuring system is up-to-date..."
 if exe pacman -Syy --noconfirm --needed archlinux-keyring && exe pacman -Su --noconfirm --needed rsync; then
     success "System Updated."
 else
-    error "System update failed. Check your network."
+    error "System update failed. The messages from pacman above show the reason."
     exit 1
 fi
 
 # The command from the README downloads everything again and starts from the beginning
-RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh"
+RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh
+     If the computer was restarted since, run the command from the README again."
 
 # --- Module Loop ---
 for module in "${MODULES[@]}"; do
@@ -479,7 +480,8 @@ rm -f "$VERIFY_LIST"
 if command -v grub-mkconfig >/dev/null && [ -d /boot/grub ]; then
     log "Regenerating final GRUB configuration..."
     if ! exe env LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg; then
-        error "GRUB configuration could not be regenerated. Fix the problem above and run the installer again."
+        error "GRUB configuration could not be regenerated. Fix the problem above first."
+        log "$RESUME_HINT"
         exit 1
     fi
 fi
