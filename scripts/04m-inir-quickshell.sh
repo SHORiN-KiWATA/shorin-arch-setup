@@ -31,21 +31,7 @@ info_kv "Target" "$TARGET_USER"
 # DM Check
 check_dm_conflict
 
-# --- Temporary Sudo Privileges ---
-log "Granting temporary sudo privileges..."
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-
-cleanup_sudo() {
-    if [[ -f "$SUDO_TEMP_FILE" ]]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT
-
-
+grant_temp_sudo
 
 log "Target user for iNiR installation: $TARGET_USER"
 
