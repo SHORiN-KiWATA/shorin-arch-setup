@@ -399,7 +399,7 @@ log "Ensuring system is up-to-date..."
 # The keyring goes first: with an outdated one, signature checks of the other packages fail.
 # -yy, because the mirror may have just changed.
 # force_copy (00-utils.sh) needs rsync, which is not part of a base system.
-if exe pacman -Syy --noconfirm --needed archlinux-keyring && exe pacman -Su --noconfirm --needed rsync; then
+if exe pacman -Syy --noconfirm --needed archlinux-keyring && system_upgrade rsync; then
     success "System Updated."
 else
     error "System update failed. The messages from pacman above show the reason."
