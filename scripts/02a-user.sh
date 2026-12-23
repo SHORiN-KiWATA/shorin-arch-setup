@@ -133,7 +133,7 @@ if LC_ALL=C grep -qsP '^XDG_[A-Z_]*="\$HOME/[^"/]*[\x80-\xff][^"/]*"' "$USER_DIR
 fi
 
 # 以该用户身份运行更新
-if exe runuser -u "$TARGET_USER" -- env LANGUAGE=en_US.UTF-8 LANG=en_US.UTF-8 HOME="$REAL_HOME" xdg-user-dirs-update; then
+if exe runuser -u "$TARGET_USER" -- env LANGUAGE=en_US.UTF-8 LC_ALL=en_US.UTF-8 HOME="$REAL_HOME" xdg-user-dirs-update; then
     success "Directories created in $REAL_HOME."
 else
     warn "Failed to generate standard directories."
