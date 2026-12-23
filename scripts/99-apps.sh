@@ -235,27 +235,25 @@ section "Post-Install" "System & App Tweaks"
 if pacman -Qi virt-manager &>/dev/null && ! systemd-detect-virt -q; then
   info_kv "Config" "Virt-Manager detected"
   
-  # 1. 安装完整依赖
-  # dnsmasq 是默认 NAT 网络必须的
-  # 装好 qemu 之后，virt-manager 第一次打开会自己连接 qemu:///system
-  log "Installing QEMU/KVM dependencies..."
-  pacman -S --noconfirm --needed qemu-full virt-manager swtpm dnsmasq virt-viewer
-
+  # 1. 安装完整依赖。dnsmasq 是默认 NAT 网络必须的；
+  #    装好 qemu 之后，virt-manager 第一次打开会自己连接 qemu:///system
   # 2. 添加用户组 (需要重新登录生效)
-  log "Adding $TARGET_USER to libvirt group..."
-  usermod -a -G libvirt "$TARGET_USER"
-
   # 3. 开启服务
-  log "Enabling libvirtd service..."
-  systemctl enable --now libvirtd
-
-  # 4. 配置网络 (Default NAT)
-  log "Starting default network..."
-  sleep 3
-  virsh net-start default >/dev/null 2>&1 || warn "Default network might be already active."
-  virsh net-autostart default >/dev/null 2>&1 || true
-  
-  success "Virtualization (KVM) configured."
+  # 4. 默认 NAT 网络开机自动启动
+  log "Setting up QEMU/KVM, libvirtd and the default network..."
+  if exe pacman -S --noconfirm --needed qemu-full virt-manager swtpm dnsmasq virt-viewer \
+    && exe usermod -a -G libvirt "$TARGET_USER" \
+    && exe systemctl enable --now libvirtd \
+    && exe virsh net-autostart default; then
+    # 刚升级过内核时加载不了网桥模块，要等重启
+    if ! virsh net-list --name | grep -qx default; then
+      exe virsh net-start default || warn "The default network will start after reboot."
+    fi
+    success "Virtualization (KVM) configured."
+  else
+    error "Virtualization setup is incomplete. See the failed command above."
+    FAILED_PACKAGES+=("virt-manager (QEMU/KVM setup)")
+  fi
 fi
 
 # --- [NEW] Wine Configuration & Fonts ---
