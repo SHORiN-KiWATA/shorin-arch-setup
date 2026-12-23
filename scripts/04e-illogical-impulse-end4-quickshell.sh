@@ -55,6 +55,8 @@ INSTALLER_SCRIPT="/tmp/end4_install.sh"
 II_URL="https://ii.clsty.link/get"
 
 log "Downloading Illogical Impulse installer wrapper..."
+# 上次中断留下的文件属于目标用户，fs.protected_regular 不允许 root 在 /tmp 里覆盖它，所以先删除
+rm -f "$INSTALLER_SCRIPT"
 if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     
     chmod +x "$INSTALLER_SCRIPT"
