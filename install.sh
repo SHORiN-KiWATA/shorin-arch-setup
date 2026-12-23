@@ -19,16 +19,15 @@ else
 fi
 
 # --- Global Cleanup on Exit ---
+# Modules grant temporary passwordless sudo and remove it themselves. If one fails
+# before that, the files are removed here, so they never outlive the installer.
+# /tmp/shorin_install_user stays: a resumed run must keep the same target user
+# (02a-user.sh clears it on a fresh run).
 cleanup() {
-    rm -f "/tmp/shorin_install_user"
-}
-trap cleanup EXIT
-
-# --- Global Trap (Restore Cursor on Exit) ---
-cleanup_on_exit() {
+    rm -f /etc/sudoers.d/99_shorin_installer_temp /etc/sudoers.d/99_shorin_installer_apps
     tput cnorm
 }
-trap cleanup_on_exit EXIT
+trap cleanup EXIT
 
 # --- Environment ---
 export DEBUG=${DEBUG:-0}
