@@ -19,20 +19,27 @@ else
 fi
 
 # --- Global Cleanup on Exit ---
+# Modules grant temporary passwordless sudo and remove it themselves. If one fails
+# before that, the files are removed here, so they never outlive the installer.
+# /tmp/shorin_install_user stays: a resumed run must keep the same target user
+# (02a-user.sh clears it on a fresh run).
 cleanup() {
-    rm -f "/tmp/shorin_install_user"
-}
-trap cleanup EXIT
-
-# --- Global Trap (Restore Cursor on Exit) ---
-cleanup_on_exit() {
+    rm -f /etc/sudoers.d/99_shorin_installer_temp
+    # What went wrong in an unfinished step is repeated or solved in the next run, so the
+    # summary at the end leaves it out
+    [ ! -f "$TEMP_LOG_FILE" ] || sed -i -E "$((LOG_DONE + 1)),\$ s/ \[(WARN|ERROR)\] / [\1 (UNFINISHED STEP)] /" "$TEMP_LOG_FILE"
     tput cnorm
 }
-trap cleanup_on_exit EXIT
+LOG_DONE=$(wc -l < "$TEMP_LOG_FILE")
+trap cleanup EXIT
 
 # --- Environment ---
 export DEBUG=${DEBUG:-0}
+# Mainland China is detected once here; the modules only read CN_MIRROR.
 export CN_MIRROR=${CN_MIRROR:-0}
+if [[ "$(readlink -f /etc/localtime)" =~ Asia/(Shanghai|Chongqing|Urumqi|Harbin)$ ]] || [ "$DEBUG" == "1" ]; then
+    CN_MIRROR=1
+fi
 
 check_root
 chmod +x "$SCRIPTS_DIR"/*.sh
@@ -65,7 +72,10 @@ show_banner() {
 select_desktop() {
     if ! command -v fzf &> /dev/null; then
         echo -e "   ${DIM}Installing fzf for interactive menu...${NC}"
-        pacman -S --noconfirm --needed fzf >/dev/null 2>&1
+        if ! pacman -S --noconfirm --needed fzf >/dev/null; then
+            error "Could not install fzf, which the menus need. Run 'pacman -Syu' and start the installer again."
+            exit 1
+        fi
     fi
     
     local MENU_ITEMS=(
@@ -82,7 +92,7 @@ select_desktop() {
         "Minimal_Labwc|minimallabwc"
         ""
         "Quickshell: End4--illogical_impulse|end4"
-        "Quickshell: DMS--DankMaterialShell|dms"
+        "Quickshell: DMS--Dux Shell|dms"
         "Quickshell: Caelestia|caelestia"
         "Quickshell: iNiR|inir"
     )
@@ -128,6 +138,9 @@ select_desktop() {
         if [ $fzf_status -eq 130 ]; then
             echo -e "\n   ${H_RED}>>> Installation aborted by user.${NC}"
             exit 130
+        elif [ $fzf_status -gt 1 ]; then
+            error "The menu could not be shown (fzf exit code $fzf_status)."
+            exit 1
         fi
         
         if [ -z "$selected" ]; then continue; fi
@@ -203,6 +216,9 @@ select_optional_modules() {
     if [ $fzf_status -eq 130 ]; then
         echo -e "\n   ${H_RED}>>> Installation aborted by user.${NC}"
         exit 130
+    elif [ $fzf_status -gt 1 ]; then
+        error "The menu could not be shown (fzf exit code $fzf_status)."
+        exit 1
     fi
     
     OPTIONAL_MODULES=()
@@ -234,10 +250,10 @@ sys_dashboard() {
     echo -e "${H_BLUE}║${NC} ${BOLD}Desktop${NC}  : ${H_CYAN}${DESKTOP_ENV^^}${NC}"
     echo -e "${H_BLUE}║${NC} ${BOLD}Modules${NC}  : ${#OPTIONAL_MODULES[@]} optional module(s) selected"
     
-    if [ "$CN_MIRROR" == "1" ]; then
-        echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : ${H_YELLOW}CN Optimized (Manual)${NC}"
-    elif [ "$DEBUG" == "1" ]; then
+    if [ "$DEBUG" == "1" ]; then
         echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : ${H_RED}DEBUG FORCE (CN Mode)${NC}"
+    elif [ "$CN_MIRROR" == "1" ]; then
+        echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : ${H_YELLOW}CN Optimized${NC}"
     else
         echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : Global Default"
     fi
@@ -254,20 +270,9 @@ sys_dashboard() {
 
 if [ ! -f "$STATE_FILE" ]; then touch "$STATE_FILE"; fi
 
-migrate_progress_entry() {
-    local old_name="$1"
-    local new_name="$2"
-
-    if grep -q "^${old_name}$" "$STATE_FILE"; then
-        sed -i "s/^${old_name}$/${new_name}/" "$STATE_FILE"
-    fi
-}
-
-migrate_progress_entry "01b-nm-backend.sh" "01c-nm-backend.sh"
-migrate_progress_entry "01c-shorin-arch.sh" "01b-shorin-arch.sh"
-migrate_progress_entry "02a-dualboot-fix.sh" "02c-dualboot-fix.sh"
-migrate_progress_entry "02-musthave.sh" "02b-musthave.sh"
-migrate_progress_entry "03a-user.sh" "02a-user.sh"
+# The desktop module writes this list for 05-verify-desktop.sh. One left by an earlier
+# run may belong to another desktop and would fail the check.
+rm -f "$VERIFY_LIST"
 
 log "Initializing installer sequence..."
 sleep 0.5
@@ -296,8 +301,7 @@ case "$DESKTOP_ENV" in
     end4)          ALL_MODULES+=("04e-illogical-impulse-end4-quickshell.sh") ;;
     dms)           ALL_MODULES+=("04c-dms-quickshell.sh") ;;
     inir)          ALL_MODULES+=("04m-inir-quickshell.sh") ;;
-    shorindmsgit)  ALL_MODULES+=("04h-shorindms-quickshell.sh"); export SHORIN_DMS_GIT=1 ;;
-    hyprniri)      ALL_MODULES+=("04i-shorin-hyprniri-quickshell.sh") ;;
+    shorindmsgit)  ALL_MODULES+=("04h-shorindms-quickshell.sh") ;;
     shorinnocniri) ALL_MODULES+=("04k-shorin-noctalia-quickshell.sh") ;;
     caelestia)     ALL_MODULES+=("04g-caelestia-quickshell.sh") ;;
     gnome)         ALL_MODULES+=("04d-gnome.sh") ;;
@@ -324,11 +328,10 @@ if grep -q "^REFLECTOR_DONE$" "$STATE_FILE"; then
     echo -e "   ${H_GREEN}✔${NC} Mirrorlist previously optimized."
     echo -e "   ${DIM}   Skipping mirror steps (Resume Mode)...${NC}"
 else
-    CURRENT_TZ=$(readlink -f /etc/localtime)
     REFLECTOR_ARGS="--protocol https -a 12 -f 10 --sort rate --save /etc/pacman.d/mirrorlist --verbose"
 
     MIRROR_DONE=0
-    if [[ "$CURRENT_TZ" =~ Asia/(Shanghai|Chongqing|Urumqi|Harbin)$ ]] || [ "$CN_MIRROR" == "1" ] || [ "$DEBUG" == "1" ]; then
+    if [ "$CN_MIRROR" == "1" ]; then
         echo ""
         log "Mainland China detected. Checking MirrorZ (mirrors.cernet.edu.cn)..."
         if [[ "$(curl -fsSL --max-time 8 https://mirrors.cernet.edu.cn/archlinux/lastsync 2>/dev/null)" =~ ^[0-9]+$ ]]; then
@@ -388,23 +391,22 @@ else
     fi
 fi
 
-# ---- update keyring-----
-section "Pre-Flight" "Update Keyring"
-
-exe pacman -Sy --noconfirm archlinux-keyring
-exe pacman -Su --noconfirm
-
-
 # --- Global Update ---
 section "Pre-Flight" "System update"
 log "Ensuring system is up-to-date..."
 
-if exe pacman -Syyu --noconfirm; then
+# The keyring goes first: with an outdated one, signature checks of the other packages fail.
+# -yy, because the mirror may have just changed.
+# force_copy (00-utils.sh) needs rsync, which is not part of a base system.
+if exe pacman -Syy --noconfirm --needed archlinux-keyring && exe pacman -Su --noconfirm --needed rsync; then
     success "System Updated."
 else
     error "System update failed. Check your network."
     exit 1
 fi
+
+# The command from the README downloads everything again and starts from the beginning
+RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh"
 
 # --- Module Loop ---
 for module in "${MODULES[@]}"; do
@@ -426,20 +428,30 @@ for module in "${MODULES[@]}"; do
     
     section "Module ${CURRENT_STEP}/${TOTAL_STEPS}" "$module"
     
+    # The module decides whether Ctrl+C stops it (exit code 130) or only skips an item (99-apps).
+    trap : INT
     bash "$script_path"
     exit_code=$?
+    trap 'exit 130' INT
     
     if [ $exit_code -eq 0 ]; then
-        echo "$module" >> "$STATE_FILE"
+        # The check runs every time: a resumed run may install another desktop
+        if [ "$module" != "05-verify-desktop.sh" ]; then echo "$module" >> "$STATE_FILE"; fi
         success "Module $module completed."
+        LOG_DONE=$(wc -l < "$TEMP_LOG_FILE")
     elif [ $exit_code -eq 130 ]; then
         echo ""
-        warn "Script interrupted by user (Ctrl+C)."
-        log "Exiting without rollback. You can resume later."
+        log "Script interrupted by user (Ctrl+C)."
+        # Otherwise the next run finds the database locked
+        wait_for_pacman
+        log "$RESUME_HINT"
         exit 130
     else
         write_log "FATAL" "Module $module failed with exit code $exit_code"
+        # Something is missing from the desktop: install it again next time, not only check again.
+        if [ "$module" == "05-verify-desktop.sh" ]; then sed -i '/^04/d' "$STATE_FILE"; fi
         error "Module execution failed."
+        log "$RESUME_HINT"
         exit 1
     fi
 done
@@ -449,86 +461,8 @@ done
 # ------------------------------------------------------------------------------
 section "Completion" "System Cleanup"
 
-clean_intermediate_snapshots() {
-    local config_name="$1"
-    local start_marker="Before Shorin Setup"
-    
-    local KEEP_MARKERS=(
-        "Before Desktop Environments"
-        "Before Niri Setup"
-    )
-    
-    if ! snapper -c "$config_name" list &>/dev/null; then
-        return
-    fi
-    
-    log "Scanning junk snapshots in: $config_name..."
-    
-    local start_id
-    start_id=$(snapper -c "$config_name" list --columns number,description | grep -F "$start_marker" | awk '{print $1}' | tail -n 1)
-    
-    if [ -z "$start_id" ]; then
-        warn "Marker '$start_marker' not found in '$config_name'. Skipping cleanup."
-        return
-    fi
-    
-    local IDS_TO_KEEP=()
-    for marker in "${KEEP_MARKERS[@]}"; do
-        local found_id
-        found_id=$(snapper -c "$config_name" list --columns number,description | grep -F "$marker" | awk '{print $1}' | tail -n 1)
-        
-        if [ -n "$found_id" ]; then
-            IDS_TO_KEEP+=("$found_id")
-            log "Found protected snapshot: '$marker' (ID: $found_id)"
-        fi
-    done
-    
-    local snapshots_to_delete=()
-    
-    while IFS= read -r line; do
-        local id
-        local type
-        
-        id=$(echo "$line" | awk '{print $1}')
-        type=$(echo "$line" | awk '{print $3}')
-        
-        if [[ "$id" =~ ^[0-9]+$ ]]; then
-            if [ "$id" -gt "$start_id" ]; then
-                
-                local skip=false
-                for keep in "${IDS_TO_KEEP[@]}"; do
-                    if [[ "$id" == "$keep" ]]; then
-                        skip=true
-                        break
-                    fi
-                done
-                
-                if [ "$skip" = true ]; then
-                    continue
-                fi
-                
-                if [[ "$type" == "pre" || "$type" == "post" ]]; then
-                    snapshots_to_delete+=("$id")
-                fi
-            fi
-        fi
-    done < <(snapper -c "$config_name" list --columns number,type)
-    
-    if [ ${#snapshots_to_delete[@]} -gt 0 ]; then
-        log "Deleting ${#snapshots_to_delete[@]} junk snapshots in '$config_name'..."
-        if exe snapper -c "$config_name" delete "${snapshots_to_delete[@]}"; then
-            success "Cleaned $config_name."
-        fi
-    else
-        log "No junk snapshots found in '$config_name'."
-    fi
-}
-
 log "Cleaning Pacman/Yay cache..."
 exe pacman -Sc --noconfirm
-
-clean_intermediate_snapshots "root"
-clean_intermediate_snapshots "home"
 
 detect_target_user
 
@@ -539,11 +473,15 @@ for dir in /var/cache/pacman/pkg/download-*/; do
     fi
 done
 
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
-log "Regenerating final GRUB configuration..."
-exe env LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg
+if command -v grub-mkconfig >/dev/null && [ -d /boot/grub ]; then
+    log "Regenerating final GRUB configuration..."
+    if ! exe env LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg; then
+        error "GRUB configuration could not be regenerated. Fix the problem above and run the installer again."
+        exit 1
+    fi
+fi
 
 # --- Completion ---
 clear
@@ -556,29 +494,28 @@ echo ""
 if [ -f "$STATE_FILE" ]; then rm "$STATE_FILE"; fi
 
 log "Archiving log..."
-if [ -f "/tmp/shorin_install_user" ]; then
-    FINAL_USER=$(cat /tmp/shorin_install_user)
-else
-    FINAL_USER=$(awk -F: '$3 == 1000 {print $1}' /etc/passwd)
-fi
+FINAL_LOG="$HOME_DIR/Documents/log-shorin-arch-setup.txt"
+as_user mkdir -p "$HOME_DIR/Documents"
+as_user cp -f "$TEMP_LOG_FILE" "$FINAL_LOG"
 
-if [ -n "$FINAL_USER" ]; then
-    FINAL_DOCS="/home/$FINAL_USER/Documents"
-    mkdir -p "$FINAL_DOCS"
-    if [ -f "${TEMP_LOG_FILE:-/tmp/shorin.log}" ]; then
-        cp "${TEMP_LOG_FILE:-/tmp/shorin.log}" "$FINAL_DOCS/log-shorin-arch-setup.txt"
-        chown -R "$FINAL_USER:$FINAL_USER" "$FINAL_DOCS"
-        echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_DOCS/log-shorin-arch-setup.txt${NC}"
-    fi
+ISSUES=$(sed -nE 's/^\[[^]]*\] \[(WARN|ERROR)\] /   - /p' "$TEMP_LOG_FILE" | awk '!seen[$0]++')
+REBOOT_DELAY=10
+if [ -n "$ISSUES" ]; then
+    REBOOT_DELAY=60
+    echo -e "   ${WARN} ${H_YELLOW}These messages need your attention:${NC}"
+    echo "$ISSUES"
+    echo ""
 fi
+echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_LOG${NC}"
+rm -f "$TEMP_LOG_FILE"
 
 echo ""
 echo -e "${H_YELLOW}>>> System requires a REBOOT.${NC}"
 
 while read -r -t 0; do read -r; done
 
-for i in {10..1}; do
-    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press 'n' to cancel)${NC}"
+for ((i = REBOOT_DELAY; i > 0; i--)); do
+    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press 'n' to cancel) ${NC}"
     
     read -t 1 -n 1 input
     if [ $? -eq 0 ]; then
