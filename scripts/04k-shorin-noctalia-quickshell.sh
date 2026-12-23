@@ -76,7 +76,7 @@ section "Shorin Noctalia" "Terminal Utilities"
 log "Installing terminal utilities..."
 install_desktop_pkgs xdg-terminal-exec fish starship zoxide eza bat yazi cava imv fuzzel libnotify wl-clipboard \
     ttf-googlesanscode-nerd ttf-maplemono-nf-cn jq imagemagick slurp gpu-screen-recorder shorin-screenrec-menu-git \
-    shorin-contrib-git shorin-proton-wrapper-git litemiyu-bin opencode linuxqq-wayland-fix rime-wanxiang-gram-zh-hans
+    shorin-contrib-git shorin-proton-wrapper-git litemiyu-bin opencode linuxqq-wayland-fix
 
 # 可有可无的软件，装不上时只警告：终端图片预览、GTK 外观设置、录屏菜单的两个备用后端
 mapfile -t OPTIONAL_PKGS < <(pacman -T timg nwg-look wf-recorder wl-screenrec-git)
