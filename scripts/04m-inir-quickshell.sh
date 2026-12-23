@@ -59,11 +59,12 @@ INIR_URL="https://github.com/snowarch/inir.git"
 
 log "Downloading iNiR..."
 if [[ -d "$INIR_REPO_DIR/.git" ]]; then
-    exe as_user git -C "$INIR_REPO_DIR" pull --ff-only
-else
-    exe as_user git -C "$HOME_DIR" clone --depth 1 "$INIR_URL" "$INIR_REPO_DIR"
-fi
-if [[ $? -ne 0 ]]; then
+    # 上游改写过历史、仓库里有本地改动或者断网时更新不了，已有的版本仍然可以安装
+    if ! exe as_user git -C "$INIR_REPO_DIR" pull --ff-only; then
+        warn "Could not update $INIR_REPO_DIR. The reason is in the git message above."
+        warn "Installing the iNiR version that is already there. To get the latest one, rename that directory and run the installer again."
+    fi
+elif ! exe as_user git -C "$HOME_DIR" clone --depth 1 "$INIR_URL" "$INIR_REPO_DIR"; then
     error "Failed to download iNiR from $INIR_URL to $INIR_REPO_DIR."
     exit 1
 fi
