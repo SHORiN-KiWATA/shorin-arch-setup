@@ -12,9 +12,9 @@ else
 fi
 log "installing Illogical Impulse End4 (Quickshell)..."
 
-VERIFY_LIST="/tmp/shorin_install_verify.list"
+rm -f "$VERIFY_LIST"
 # 上游安装器允许忽略失败的步骤，所以由 05-verify 再确认桌面的核心确实装上了
-echo "hyprland quickshell" > "$VERIFY_LIST"
+echo "hyprland quickshell" >> "$VERIFY_LIST"
 
 # ==============================================================================
 #  Identify User & DM Check

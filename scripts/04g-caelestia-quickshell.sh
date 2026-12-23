@@ -40,14 +40,11 @@ log "Privilege escalation: Temporary passwordless sudo enabled."
 # ==============================================================================
 section "Install" "Running Caelestia Installer"
 
-VERIFY_LIST="/tmp/shorin_install_verify.list"
-echo "caelestia-cli caelestia-shell hyprland" > "$VERIFY_LIST"
+rm -f "$VERIFY_LIST"
+echo "caelestia-shell hyprland" >> "$VERIFY_LIST"
 
 log "Installing the Caelestia CLI..."
-if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None caelestia-cli; then
-    error "Failed to install caelestia-cli."
-    exit 1
-fi
+install_desktop_pkgs caelestia-cli
 
 # --noconfirm takes the default answer everywhere: ~/.config is backed up to ~/.config.bak,
 # only the default components are installed, and a setup from the old install.fish is migrated.
@@ -81,9 +78,7 @@ force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
 section "config" "file manager"
 
 # Caelestia installs thunar itself, but not the packages for thumbnails, archives and network shares
-FM_PKGS="thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome"
-echo "$FM_PKGS" >> "$VERIFY_LIST"
-exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FM_PKGS
+install_desktop_pkgs thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome
 
 # ==============================================================================
 #  language & input method
