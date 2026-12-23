@@ -128,12 +128,6 @@ EOT
     
     chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
     
-    # === [ 核心修复点 ] ===
-    # 精准清除目标路径中会导致冲突的非目录文件(软链接)
-    as_user rm -rf "$HOME_DIR/.local/share/fcitx5"
-    as_user rm -rf "$HOME_DIR/.config/fcitx5"
-    # =======================
-    
     force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
 fi
 # ==============================================================================
