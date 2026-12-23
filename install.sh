@@ -432,7 +432,8 @@ for module in "${MODULES[@]}"; do
     trap 'exit 130' INT
     
     if [ $exit_code -eq 0 ]; then
-        echo "$module" >> "$STATE_FILE"
+        # The check runs every time: a resumed run may install another desktop
+        if [ "$module" != "05-verify-desktop.sh" ]; then echo "$module" >> "$STATE_FILE"; fi
         success "Module $module completed."
     elif [ $exit_code -eq 130 ]; then
         echo ""
