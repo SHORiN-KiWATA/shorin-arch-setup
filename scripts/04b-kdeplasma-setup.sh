@@ -246,38 +246,29 @@ DOTFILES_SOURCE="$PARENT_DIR/kde-dotfiles"
 if [ -d "$DOTFILES_SOURCE" ]; then
     log "Deploying KDE configurations..."
     
-    # 1. Backup Existing .config
+    # 1. Backup Existing Configs
     BACKUP_NAME="config_backup_kde_$(date +%s).tar.gz"
-    if [ -d "$HOME_DIR/.config" ]; then
-        log "Backing up ~/.config to $BACKUP_NAME..."
-        exe runuser -u "$TARGET_USER" -- tar -czf "$HOME_DIR/$BACKUP_NAME" -C "$HOME_DIR" .config
+    BACKUP_ITEMS=()
+    for item in .config .vimrc .gtkrc-2.0; do
+        [ -e "$HOME_DIR/$item" ] && BACKUP_ITEMS+=("$item")
+    done
+    if [ ${#BACKUP_ITEMS[@]} -gt 0 ]; then
+        log "Backing up ${BACKUP_ITEMS[*]} to $BACKUP_NAME..."
+        exe runuser -u "$TARGET_USER" -- tar -czf "$HOME_DIR/$BACKUP_NAME" -C "$HOME_DIR" "${BACKUP_ITEMS[@]}"
     fi
     
-    # 2. Explicitly Copy .config and .local
-    
-    # --- Process .config ---
-    if [ -d "$DOTFILES_SOURCE/.config" ]; then
-        log "Merging .config..."
-        if [ ! -d "$HOME_DIR/.config" ]; then mkdir -p "$HOME_DIR/.config"; fi
-        
-        exe cp -rf "$DOTFILES_SOURCE/.config/"* "$HOME_DIR/.config/" 2>/dev/null || true
-        exe cp -rf "$DOTFILES_SOURCE/.config/." "$HOME_DIR/.config/" 2>/dev/null || true
-        
-        log "Fixing permissions for .config..."
-        exe chown -R "$TARGET_USER" "$HOME_DIR/.config"
+    # 2. Copy Dotfiles
+    # Replace symlinked files instead of writing through them: the backup above
+    # only stores the link, not the file it points to.
+    log "Merging dotfiles into $HOME_DIR..."
+    if ! exe cp -r --remove-destination "$DOTFILES_SOURCE/." "$HOME_DIR/"; then
+        error "Failed to deploy KDE dotfiles."
+        exit 1
     fi
 
-    # --- Process .local ---
-    if [ -d "$DOTFILES_SOURCE/.local" ]; then
-        log "Merging .local..."
-        if [ ! -d "$HOME_DIR/.local" ]; then mkdir -p "$HOME_DIR/.local"; fi
-        
-        exe cp -rf "$DOTFILES_SOURCE/.local/"* "$HOME_DIR/.local/" 2>/dev/null || true
-        exe cp -rf "$DOTFILES_SOURCE/.local/." "$HOME_DIR/.local/" 2>/dev/null || true
-        log "Fixing permissions for .local..."
-        exe chown -R "$TARGET_USER" "$HOME_DIR/.local"
-        
-    fi
+    log "Fixing permissions..."
+    exe chown "$TARGET_USER:" "$HOME_DIR/.vimrc" "$HOME_DIR/.gtkrc-2.0"
+    exe chown -R "$TARGET_USER:" "$HOME_DIR/.config" "$HOME_DIR/.local"
     
     success "KDE Dotfiles applied and permissions fixed."
 else
