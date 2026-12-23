@@ -584,6 +584,27 @@ check_dm_conflict() {
 }
 
 # ==============================================================================
+# hide_unstartable_sessions - 从登录界面去掉启动不了的会话
+#
+# 会话文件用 TryExec 声明它需要的程序，没装就不应该显示，但 ly 不看这一项。
+# 例如 hyprland 包自带的 hyprland-uwsm.desktop 需要 uwsm，没有装也会列出来。
+# ly 第一次启动时选中读目录读到的最后一个会话，顺序由文件系统决定，有可能正好选中它。
+# 写进 NoExtract 是因为只删文件的话，下次更新那个包时它又会回来。
+# ==============================================================================
+hide_unstartable_sessions() {
+    local file try_exec
+    for file in /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop; do
+        [ -f "$file" ] || continue
+        try_exec=$(sed -n 's/^TryExec=//p' "$file" | head -n 1)
+        if [ -n "$try_exec" ] && ! command -v "$try_exec" >/dev/null; then
+            log "Hiding login session $(basename "$file" .desktop): it needs $try_exec, which is not installed."
+            exe sed -i "/^\[options\]/a # Login session hidden by shorin-arch-setup because $try_exec was missing. To restore it, delete these two lines and reinstall its package.\nNoExtract = ${file#/}" /etc/pacman.conf
+            exe rm -f "$file"
+        fi
+    done
+}
+
+# ==============================================================================
 # setup_ly - 安装并配置 ly 显示管理器
 # ==============================================================================
 setup_ly() {
@@ -592,6 +613,8 @@ setup_ly() {
         error "Failed to install the ly display manager."
         exit 1
     fi
+
+    hide_unstartable_sessions
 
     # 启用服务
     log "Enabling ly service..."
