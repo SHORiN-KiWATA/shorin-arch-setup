@@ -134,6 +134,9 @@ select_desktop() {
         if [ $fzf_status -eq 130 ]; then
             echo -e "\n   ${H_RED}>>> Installation aborted by user.${NC}"
             exit 130
+        elif [ $fzf_status -gt 1 ]; then
+            error "The menu could not be shown (fzf exit code $fzf_status)."
+            exit 1
         fi
         
         if [ -z "$selected" ]; then continue; fi
@@ -209,6 +212,9 @@ select_optional_modules() {
     if [ $fzf_status -eq 130 ]; then
         echo -e "\n   ${H_RED}>>> Installation aborted by user.${NC}"
         exit 130
+    elif [ $fzf_status -gt 1 ]; then
+        error "The menu could not be shown (fzf exit code $fzf_status)."
+        exit 1
     fi
     
     OPTIONAL_MODULES=()
