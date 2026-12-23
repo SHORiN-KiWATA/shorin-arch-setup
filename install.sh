@@ -499,7 +499,6 @@ if [ -f "$STATE_FILE" ]; then rm "$STATE_FILE"; fi
 log "Archiving log..."
 FINAL_LOG="$HOME_DIR/Documents/log-shorin-arch-setup.txt"
 as_user mkdir -p "$HOME_DIR/Documents"
-as_user cp -f "$TEMP_LOG_FILE" "$FINAL_LOG"
 
 ISSUES=$(sed -nE 's/^\[[^]]*\] \[(WARN|ERROR)\] /   - /p' "$TEMP_LOG_FILE" | awk '!seen[$0]++')
 REBOOT_DELAY=10
@@ -509,8 +508,12 @@ if [ -n "$ISSUES" ]; then
     echo "$ISSUES"
     echo ""
 fi
-echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_LOG${NC}"
-rm -f "$TEMP_LOG_FILE"
+if as_user cp -f "$TEMP_LOG_FILE" "$FINAL_LOG"; then
+    echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_LOG${NC}"
+    rm -f "$TEMP_LOG_FILE"
+else
+    echo -e "   ${WARN} ${H_YELLOW}The log could not be saved. It stays in $TEMP_LOG_FILE until the reboot.${NC}"
+fi
 
 echo ""
 echo -e "${H_YELLOW}>>> System requires a REBOOT.${NC}"
@@ -518,16 +521,17 @@ echo -e "${H_YELLOW}>>> System requires a REBOOT.${NC}"
 while read -r -t 0; do read -r; done
 
 for ((i = REBOOT_DELAY; i > 0; i--)); do
-    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press 'n' to cancel) ${NC}"
+    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press Enter to reboot now, 'n' to cancel) ${NC}"
     
-    read -t 1 -n 1 input
-    if [ $? -eq 0 ]; then
-        if [[ "$input" == "n" || "$input" == "N" ]]; then
-            echo -e "\n\n   ${H_BLUE}>>> Reboot cancelled.${NC}"
-            exit 0
-        else
-            break
-        fi
+    if IFS= read -r -s -t 1 -n 1 input; then
+        case "$input" in
+            [Nn])
+                echo -e "\n\n   ${H_BLUE}>>> Reboot cancelled.${NC}"
+                exit 0 ;;
+            "") break ;;
+        esac
+        # Any other key: ignored, it does not shorten the countdown either
+        i=$((i + 1))
     fi
 done
 
