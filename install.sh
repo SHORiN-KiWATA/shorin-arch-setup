@@ -64,7 +64,10 @@ show_banner() {
 select_desktop() {
     if ! command -v fzf &> /dev/null; then
         echo -e "   ${DIM}Installing fzf for interactive menu...${NC}"
-        pacman -S --noconfirm --needed fzf >/dev/null 2>&1
+        if ! pacman -S --noconfirm --needed fzf >/dev/null; then
+            error "Could not install fzf, which the menus need. Run 'pacman -Syu' and start the installer again."
+            exit 1
+        fi
     fi
     
     local MENU_ITEMS=(
