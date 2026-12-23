@@ -83,6 +83,10 @@ else
         shorindmsgit)
             check_config_exists "$HOME_DIR/.config/niri/config.kdl"
         ;;
+        shorinnocniri)
+            check_config_exists "$HOME_DIR/.config/niri/config.kdl"
+            check_config_exists "$HOME_DIR/.config/noctalia/config.toml"
+        ;;
         end4)
             check_config_exists "$HOME_DIR/.config/hypr/hyprland.lua"
             check_config_exists "$HOME_DIR/.config/quickshell/ii"
