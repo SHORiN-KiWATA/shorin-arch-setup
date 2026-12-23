@@ -44,7 +44,8 @@ check_root
 
 # 语言环境不是 UTF-8 时（例如 LANG 设了但没有生成），pacman 遇到第一个中文文件名就停止解压，
 # 后面的文件都没有，却返回 0。
-[ "$(locale charmap 2>/dev/null)" = "UTF-8" ] || export LC_ALL=C.UTF-8
+# 错误输出也要比较：只有某个 LC_* 没有生成时，这里仍会输出 UTF-8，另外多一行错误，而 pacman 会整个退回 C。
+[ "$(locale charmap 2>&1)" = "UTF-8" ] || export LC_ALL=C.UTF-8
 
 # Ctrl+C 时以 130 退出，install.sh 靠这个退出码判断是用户中断。
 # 没有这一行时，只要正在运行的命令自己处理了 SIGINT 再退出，bash 就会接着执行后面的步骤。
