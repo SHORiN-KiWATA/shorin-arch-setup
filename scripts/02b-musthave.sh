@@ -78,7 +78,8 @@ section "Step 3/8" "Input Method (Fcitx5)"
 if ! exe as_user yay -S --noconfirm --ask 4 --needed fcitx5-shorin-patched-git; then
     warn "Could not install the patched fcitx5, so the official one is used. To replace it later, run: yay -S fcitx5-shorin-patched-git"
 fi
-FCITX_PKGS="fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git"
+# 桌面配置里的方案列表有 wubi86。缺少列表里的方案时，Rime 把整次部署算作失败
+FCITX_PKGS="fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git rime-wubi"
 if exe as_user yay -S --noconfirm --ask 4 --needed $FCITX_PKGS; then
     success "Fcitx5 installed."
 else
@@ -126,9 +127,10 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 5/8" "Power Management"
 
-if pacman -Qq tuned-ppd &>/dev/null; then
-    # 用户自己的选择，它和 power-profiles-daemon 提供同样的功能，互相冲突
-    log "tuned-ppd is already installed. Keeping it."
+# tuned-ppd 和 tlp-pd 也提供 power-profiles-daemon，并和它冲突。用户装了哪个就保留哪个
+PPD_PROVIDER=$(pacman -Qq power-profiles-daemon 2>/dev/null)
+if [ -n "$PPD_PROVIDER" ] && [ "$PPD_PROVIDER" != "power-profiles-daemon" ]; then
+    log "$PPD_PROVIDER is already installed. Keeping it."
 elif install_pkgs power-profiles-daemon; then
     exe systemctl enable --now power-profiles-daemon
     success "Power profiles daemon enabled."

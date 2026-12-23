@@ -401,6 +401,7 @@ as_user() {
 # 由 NOTAFTER 兜底，一天后规则失效。先调用 detect_target_user。
 # !use_pty：sudo 默认把命令放进单独的伪终端，按 Ctrl+C 时只有这个命令收到，脚本不知道用户要中断。
 # chwd 会用 sudo 运行 paru 或 yay。
+# env_keep：sudo 默认丢掉代理变量，不保留的话 yay 用 sudo 运行的 pacman 不走用户设置的代理。
 # 需要另加规则的脚本，可以在调用之后追加到 "$SUDO_TEMP_FILE"。
 grant_temp_sudo() {
     SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
@@ -408,6 +409,7 @@ grant_temp_sudo() {
     install -m 440 /dev/stdin "$SUDO_TEMP_FILE" <<EOF
 $TARGET_USER ALL=(ALL) NOTAFTER=$(date -u -d '+1 day' +%Y%m%d%H%M%SZ) NOPASSWD: ALL
 Defaults!/usr/bin/pacman,/usr/bin/paru,/usr/bin/yay !use_pty
+Defaults env_keep += "http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY"
 EOF
 }
 
@@ -427,6 +429,7 @@ wait_for_pacman() {
 # 用法: install_desktop_pkgs 包...
 # 给桌面脚本用：记入核对清单（05-verify-desktop.sh 会读），只安装还没有满足的，失败就退出。
 # 用 pacman -T 判断，因为用户可能装着提供同一个名字的其他版本，例如 niri 的分支版，再装官方版会冲突。
+# 先调用 detect_target_user 和 grant_temp_sudo。
 VERIFY_LIST="/tmp/shorin_install_verify.list"
 install_desktop_pkgs() {
     echo "$*" >> "$VERIFY_LIST"
@@ -439,8 +442,31 @@ install_desktop_pkgs() {
     fi
 }
 
+# 用法: install_optional_pkgs 包...
+# 给桌面脚本装没有也能用的软件：装不上只警告，不写进核对清单。先一起装，失败了再逐个装，这样一个包
+# 装不上不影响其他的。和用户已有的包冲突时不换掉，因为不值得为可选软件删用户的包。
+# 先调用 detect_target_user 和 grant_temp_sudo。
+install_optional_pkgs() {
+    local missing pkg
+    local yay_install=(as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None)
+    mapfile -t missing < <(pacman -T "$@")
+    [ ${#missing[@]} -gt 0 ] || return 0
+
+    if ! exe "${yay_install[@]}" "${missing[@]}"; then
+        for pkg in "${missing[@]}"; do
+            pacman -T "$pkg" >/dev/null || exe "${yay_install[@]}" "$pkg"
+        done
+    fi
+
+    # 不看 yay 的返回值：它会跳过不存在的包名并返回 0
+    mapfile -t missing < <(pacman -T "${missing[@]}")
+    if [ ${#missing[@]} -gt 0 ]; then
+        warn "Could not install: ${missing[*]}. To install them later, run: yay -S ${missing[*]}"
+    fi
+}
+
 # 用法: disable_panel_services
-# 给 niri 桌面脚本用，在开头调用。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
+# 给 niri 桌面脚本用，在软件包装好之后调用，这样装包失败时原来的桌面不变。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
 # 配置不会让它们停下，新桌面会同时出现两个面板。
 disable_panel_services() {
     local unit
@@ -489,7 +515,7 @@ run_hide_desktop_file() {
         "yazi.desktop"
         "btop.desktop"
         "vim.desktop"
-        "nvim.desktop"
+        "org.neovim.nvim.desktop"
         "nvtop.desktop"
         "mpv.desktop"
         "org.gnome.Settings.desktop"
@@ -515,9 +541,13 @@ run_hide_desktop_file() {
     
     # 用一个 for 循环搞定所有调用
     for app in "${apps_to_hide[@]}"; do
-        # 「文件」和「设置」是 GNOME 自己的主力程序，在 GNOME 上不隐藏
+        # 「文件」和「设置」是 GNOME 自己的主力程序，在 GNOME 上不隐藏。以前装过别的桌面时，那时隐藏的要恢复
         case "$DESKTOP_ENV $app" in
-            "gnome org.gnome.Nautilus.desktop"|"gnome org.gnome.Settings.desktop") continue ;;
+            "gnome org.gnome.Nautilus.desktop"|"gnome org.gnome.Settings.desktop")
+                if [ -f "$HOME_DIR/.local/share/applications/$app" ]; then
+                    sed -i '/^NoDisplay=true$/d' "$HOME_DIR/.local/share/applications/$app"
+                fi
+                continue ;;
         esac
         hide_desktop_file "/usr/share/applications/$app"
     done
@@ -546,7 +576,7 @@ configure_nautilus_user() {
 # 使用方法: force_copy 文件 目标目录
 #           force_copy 目录/. 目标目录     （目录写不写 /. 都一样，复制的是里面的内容）
 # 会被换掉的文件先备份到家目录下的 shorin-backup-日期_时间，里面保持相对家目录的路径。
-# 备份失败时直接退出脚本，这时还没有覆盖任何文件；复制失败时返回非零。
+# 失败时报错并退出脚本。备份失败时还没有覆盖任何文件。
 force_copy() {
     local src="$1"
     local target_dir="${2%/}"
@@ -584,7 +614,10 @@ force_copy() {
     fi
     
     # 目标是指向文件的软链接时，rsync 把链接换成新文件，不改它指向的文件
-    exe as_user rsync -rlcK --insecure-links --mkpath "$src" "$target_dir/"
+    if ! exe as_user rsync -rlcK --insecure-links --mkpath "$src" "$target_dir/"; then
+        error "Failed to copy $src to $target_dir."
+        exit 1
+    fi
 }
 
 

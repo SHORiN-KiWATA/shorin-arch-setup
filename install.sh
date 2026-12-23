@@ -24,7 +24,8 @@ fi
 # /tmp/shorin_install_user stays: a resumed run must keep the same target user
 # (02a-user.sh clears it on a fresh run).
 cleanup() {
-    rm -f /etc/sudoers.d/99_shorin_installer_temp
+    # The second file comes from older versions of the installer, which could leave it behind
+    rm -f /etc/sudoers.d/99_shorin_installer_temp /etc/sudoers.d/99_shorin_installer_apps
     # What went wrong in an unfinished step is repeated or solved in the next run, so the
     # summary at the end leaves it out
     [ ! -f "$TEMP_LOG_FILE" ] || sed -i -E "$((LOG_DONE + 1)),\$ s/ \[(WARN|ERROR)\] / [\1 (UNFINISHED STEP)] /" "$TEMP_LOG_FILE"
@@ -401,12 +402,13 @@ log "Ensuring system is up-to-date..."
 if exe pacman -Syy --noconfirm --needed archlinux-keyring && exe pacman -Su --noconfirm --needed rsync; then
     success "System Updated."
 else
-    error "System update failed. Check your network."
+    error "System update failed. The messages from pacman above show the reason."
     exit 1
 fi
 
 # The command from the README downloads everything again and starts from the beginning
-RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh"
+RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh
+     If the computer was restarted since, run the command from the README again."
 
 # --- Module Loop ---
 for module in "${MODULES[@]}"; do
@@ -428,7 +430,7 @@ for module in "${MODULES[@]}"; do
     
     section "Module ${CURRENT_STEP}/${TOTAL_STEPS}" "$module"
     
-    # The module decides whether Ctrl+C stops it (exit code 130) or only skips an item (99-apps).
+    # On Ctrl+C the module exits with 130. This script keeps running to clean up after it.
     trap : INT
     bash "$script_path"
     exit_code=$?
@@ -478,7 +480,8 @@ rm -f "$VERIFY_LIST"
 if command -v grub-mkconfig >/dev/null && [ -d /boot/grub ]; then
     log "Regenerating final GRUB configuration..."
     if ! exe env LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg; then
-        error "GRUB configuration could not be regenerated. Fix the problem above and run the installer again."
+        error "GRUB configuration could not be regenerated. Fix the problem above first."
+        log "$RESUME_HINT"
         exit 1
     fi
 fi
@@ -496,7 +499,6 @@ if [ -f "$STATE_FILE" ]; then rm "$STATE_FILE"; fi
 log "Archiving log..."
 FINAL_LOG="$HOME_DIR/Documents/log-shorin-arch-setup.txt"
 as_user mkdir -p "$HOME_DIR/Documents"
-as_user cp -f "$TEMP_LOG_FILE" "$FINAL_LOG"
 
 ISSUES=$(sed -nE 's/^\[[^]]*\] \[(WARN|ERROR)\] /   - /p' "$TEMP_LOG_FILE" | awk '!seen[$0]++')
 REBOOT_DELAY=10
@@ -506,8 +508,12 @@ if [ -n "$ISSUES" ]; then
     echo "$ISSUES"
     echo ""
 fi
-echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_LOG${NC}"
-rm -f "$TEMP_LOG_FILE"
+if as_user cp -f "$TEMP_LOG_FILE" "$FINAL_LOG"; then
+    echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_LOG${NC}"
+    rm -f "$TEMP_LOG_FILE"
+else
+    echo -e "   ${WARN} ${H_YELLOW}The log could not be saved. It stays in $TEMP_LOG_FILE until the reboot.${NC}"
+fi
 
 echo ""
 echo -e "${H_YELLOW}>>> System requires a REBOOT.${NC}"
@@ -515,16 +521,17 @@ echo -e "${H_YELLOW}>>> System requires a REBOOT.${NC}"
 while read -r -t 0; do read -r; done
 
 for ((i = REBOOT_DELAY; i > 0; i--)); do
-    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press 'n' to cancel) ${NC}"
+    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press Enter to reboot now, 'n' to cancel) ${NC}"
     
-    read -t 1 -n 1 input
-    if [ $? -eq 0 ]; then
-        if [[ "$input" == "n" || "$input" == "N" ]]; then
-            echo -e "\n\n   ${H_BLUE}>>> Reboot cancelled.${NC}"
-            exit 0
-        else
-            break
-        fi
+    if IFS= read -r -s -t 1 -n 1 input; then
+        case "$input" in
+            [Nn])
+                echo -e "\n\n   ${H_BLUE}>>> Reboot cancelled.${NC}"
+                exit 0 ;;
+            "") break ;;
+        esac
+        # Any other key: ignored, it does not shorten the countdown either
+        i=$((i + 1))
     fi
 done
 
