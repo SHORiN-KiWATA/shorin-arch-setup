@@ -74,6 +74,47 @@ restore_snapshot() {
     PROBLEMS+=("$1 was rolled back, but some subvolumes inside it were not moved. They are still in $(subvol_of "$1").")
 }
 
+# Makes the restored root subvolume bootable. Can be repeated.
+# unshare: all mounts below disappear when this ends.
+finish_new_root() {
+    unshare -m bash -e -s "$ROOT_UUID" "$ROOT_SUBVOL" <<'EOF'
+mount -o "subvol=$2" "UUID=$1" /mnt
+
+# The restored subvolumes have new IDs, and a mount fails if subvolid= does not match subvol=
+sed -i -E '/subvol=/ { s/,subvolid=[0-9]+//; s/subvolid=[0-9]+,// }' /mnt/etc/fstab
+
+# The snapshot contains the kernel modules. If the kernel, the initramfs or grub.cfg are outside the
+# root subvolume, they still belong to the replaced system and have to be generated again.
+root_dev=$(stat -c %d /)
+if [ "$(stat -c %d /boot/)" = "$root_dev" ] &&
+    { [ ! -d /boot/grub ] || [ "$(stat -c %d /boot/grub/)" = "$root_dev" ]; } &&
+    ! grep -qsE '^[^#]*_uki=' /mnt/etc/mkinitcpio.d/*.preset; then
+    exit 0
+fi
+
+echo "Installing the kernel of the restored system..."
+for dir in dev proc sys run; do
+    mount --rbind "/$dir" "/mnt/$dir"
+done
+for dir in boot efi boot/efi; do
+    if mountpoint -q "/$dir"; then mount --rbind "/$dir" "/mnt/$dir"; fi
+done
+
+# Same input as from the pacman hook 90-mkinitcpio-install.hook
+chroot /mnt bash -o pipefail -c 'cd / && ls usr/lib/modules/*/vmlinuz | /usr/share/libalpm/scripts/mkinitcpio install'
+
+# Remove kernels that were installed after the snapshot. Without modules they cannot boot it.
+cd /
+for pkgbase in usr/lib/modules/*/pkgbase; do
+    grep -qxF -f "$pkgbase" /mnt/usr/lib/modules/*/pkgbase || echo "${pkgbase%pkgbase}vmlinuz"
+done | /usr/share/libalpm/scripts/mkinitcpio remove
+
+if [ -f /mnt/boot/grub/grub.cfg ]; then
+    chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
+fi
+EOF
+}
+
 # --- Main Execution ---
 
 # 3. Find the Snapshots
@@ -133,7 +174,14 @@ if [ -n "$HOME_ID" ] && ! restore_snapshot /home "$HOME_SUBVOL" "$HOME_ID"; then
     PROBLEMS+=("/home was not rolled back. It keeps its current files.")
 fi
 
-# 7. Reboot
+# 7. Make the Restored System Bootable
+until finish_new_root; do
+    echo -e "${RED}The files were rolled back, but the restored system is not ready to boot. Do not reboot yet, and keep this terminal open.${NC}"
+    echo "Fix the problem shown above in another terminal. For example, free some space in /boot."
+    read -r -p "Press Enter to try again..." || exit 1
+done
+
+# 8. Reboot
 echo -e "${GREEN}System rollback successful.${NC}"
 echo "The previous state is in these subvolumes:"
 echo "  $(subvol_of /)"
