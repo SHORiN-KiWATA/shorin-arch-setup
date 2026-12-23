@@ -10,7 +10,7 @@ curl -L shorin.xyz/archsetup | bash
 
 ## QQ
 
-一键配置的桌面环境都预装了 [linuxqq-wayland-fix](https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix)，修复 QQ 以 Wayland 运行时屏幕共享、共享电脑声音和剪贴板的问题。请从应用菜单的「QQ（Wayland修复版）」打开 QQ。
+Shorin DMS Niri、Minimal Niri 和 Minimal Labwc 预装了 [linuxqq-wayland-fix](https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix)，它修复 QQ 以 Wayland 运行时屏幕共享、共享电脑声音和剪贴板的问题。安装其他桌面环境时，「Common Apps」的软件清单会默认勾选它。安装后，请从应用菜单的「QQ（Wayland修复版）」打开 QQ。
 
 ## 赞助
 

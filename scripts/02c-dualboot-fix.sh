@@ -11,8 +11,8 @@ source "$SCRIPT_DIR/00-utils.sh"
 check_root
 
 # --- GRUB Installation Check ---
-if ! command -v grub-mkconfig &>/dev/null || [ ! -f "/etc/default/grub" ]; then
-    warn "GRUB is not detected. Skipping dual-boot configuration."
+if ! command -v grub-mkconfig &>/dev/null || [ ! -f "/etc/default/grub" ] || [ ! -d /boot/grub ]; then
+    log "GRUB is not in use. Skipping dual-boot configuration."
     exit 0
 fi
 
@@ -47,7 +47,10 @@ section "Phase 2C" "Dual-Boot Configuration (Windows)"
 section "Step 1/2" "System Analysis"
 
 log "Installing dual-boot detection tools (os-prober, exfat utilities)..."
-exe pacman -S --noconfirm --needed os-prober exfatprogs fuse3
+if ! exe pacman -S --noconfirm --needed os-prober exfatprogs fuse3; then
+    warn "Could not install os-prober, so Windows was not added to the GRUB menu. To add it later, run the installer again."
+    exit 0
+fi
 
 log "Scanning for Windows installation..."
 WINDOWS_DETECTED=$(os-prober | grep -qi "windows" && echo "true" || echo "false")
@@ -85,7 +88,7 @@ log "Regenerating GRUB configuration..."
 if exe grub-mkconfig -o /boot/grub/grub.cfg; then
     success "GRUB configuration regenerated successfully."
 else
-    error "Failed to regenerate GRUB configuration."
+    warn "Could not regenerate the GRUB menu, so Windows may be missing from it. To try again later, run: sudo grub-mkconfig -o /boot/grub/grub.cfg"
 fi
 
 log "Module 02c completed."
