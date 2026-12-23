@@ -55,7 +55,10 @@ else
     exe sed -i "/\[multilib\]/,/Include/"'s/^#//' /etc/pacman.conf
     
     log "Refreshing database..."
-    exe pacman -Syu --noconfirm
+    if ! exe pacman -Syu --noconfirm; then
+        error "Failed to refresh the databases after enabling [multilib]. Check your network."
+        exit 1
+    fi
     success "[multilib] enabled."
 fi
 
@@ -126,7 +129,7 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 5/6" "ArchLinuxCN Repository"
 
-if grep -q "\[archlinuxcn\]" /etc/pacman.conf; then
+if grep -q "^\[archlinuxcn\]" /etc/pacman.conf; then
     success "archlinuxcn repository already exists."
 else
     log "Adding archlinuxcn mirrors to pacman.conf..."
@@ -164,14 +167,13 @@ EOT
     success "archlinuxcn mirrors added."
 fi
 
-log "Refreshing databases..."
-exe pacman -Syu --noconfirm
-
+# Every later module needs yay, so stop here instead of failing one by one.
 log "Installing archlinuxcn-keyring..."
-if exe pacman -S --noconfirm --needed archlinuxcn-keyring; then
+if exe pacman -Syu --noconfirm --needed archlinuxcn-keyring; then
     success "ArchLinuxCN configured."
 else
-    error "archlinuxcn-keyring installation failed."
+    error "archlinuxcn-keyring installation failed. Check your network."
+    exit 1
 fi
 # ------------------------------------------------------------------------------
 # 6. Install AUR Helpers
@@ -182,7 +184,8 @@ log "Installing yay and paru..."
 if exe pacman -S --noconfirm --needed base-devel yay paru; then
     success "Helpers installed."
 else
-    error "AUR helpers installation failed."
+    error "AUR helpers installation failed. Check your network."
+    exit 1
 fi
 
 

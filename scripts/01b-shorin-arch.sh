@@ -18,7 +18,7 @@ KEY_FILE="$PARENT_DIR/resources/shorin-arch/shorin-arch.asc"
 # ------------------------------------------------------------------------------
 # 1. Add repository to pacman.conf
 # ------------------------------------------------------------------------------
-if grep -q "\[shorin-arch\]" /etc/pacman.conf; then
+if grep -q "^\[shorin-arch\]" /etc/pacman.conf; then
     success "shorin-arch repository already exists."
 else
     log "Adding shorin-arch repository to pacman.conf..."
@@ -71,7 +71,10 @@ fi
 # ------------------------------------------------------------------------------
 # 3. Refresh database
 # ------------------------------------------------------------------------------
-exe pacman -Syu --noconfirm
+if ! exe pacman -Syu --noconfirm; then
+    error "Failed to refresh the databases after adding the shorin-arch repository. Check your network."
+    exit 1
+fi
 success "Shorin Arch repository configured."
 
 log "Module 01b completed."
