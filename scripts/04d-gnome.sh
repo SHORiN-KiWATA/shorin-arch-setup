@@ -20,7 +20,6 @@ log "Initializing installation..."
 check_root
 
 # 初始化 Verify 列表
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 # ==============================================================================
@@ -37,19 +36,8 @@ check_dm_conflict
 # ==================================
 # temp sudo without passwd
 # ==================================
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
+grant_temp_sudo
 log "Temp sudo file created..."
-
-cleanup_sudo() {
-    if [ -f "$SUDO_TEMP_FILE" ]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-
-trap cleanup_sudo EXIT
 
 # 记入 Verify 列表并安装。失败就停止，重新运行 install.sh 时会再执行一遍本模块
 install_pkgs() {
@@ -390,4 +378,3 @@ run_hide_desktop_file
 
 
 log "Installation Complete! Please reboot."
-cleanup_sudo
