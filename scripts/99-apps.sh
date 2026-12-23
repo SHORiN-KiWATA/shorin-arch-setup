@@ -167,7 +167,7 @@ if [ ${#APPS[@]} -gt 0 ]; then
         install_optional_pkgs "${APPS[@]}"
     else
         # Installing new packages now would be a partial upgrade
-        error "The system upgrade failed, so no applications were installed."
+        error "The system upgrade failed, so no applications were installed. To install them later, run: yay -Syu $(pacman -T "${APPS[@]}" | xargs)"
     fi
     mapfile -t FAILED_PACKAGES < <(pacman -T "${APPS[@]}")
 fi
