@@ -95,7 +95,9 @@ as_user sed -i "s/shorin/$TARGET_USER/g" "$HOME_DIR/.config/gtk-3.0/bookmarks"
 # --- Terminal Utilities ---
 section "Shorin Noctalia" "Terminal Utilities"
 log "Installing terminal utilities..."
-TERM_PKGS="linuxqq-wayland-fix-git xdg-terminal-exec bat fuzzel shorin-screenrec-menu-git gpu-screen-recorder wf-recorder wl-screenrec-git ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify timg imv cava yazi litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans"
+TERM_PKGS="xdg-terminal-exec bat fuzzel shorin-screenrec-menu-git gpu-screen-recorder wf-recorder wl-screenrec-git ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify timg imv cava yazi litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans"
+# 已经装了 AUR 正式版 linuxqq-wayland-fix 时不再装 -git，两个包互相冲突
+pacman -T linuxqq-wayland-fix >/dev/null || TERM_PKGS+=" linuxqq-wayland-fix-git"
 
 echo "$TERM_PKGS" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed $TERM_PKGS
