@@ -42,6 +42,8 @@ log "Installing KDE Plasma Meta & Apps..."
 KDE_PKGS=(plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager)
 # Konsole 默认运行 fish，config.fish 每次启动都用到后面四个，缺了 ls、cat 就不能用
 KDE_PKGS+=(fish starship zoxide eza bat)
+# 截图工具 Spectacle 的文字识别用。不指定语言时，--noconfirm 会选列表里的第一个：南非荷兰语
+KDE_PKGS+=(tesseract-data-chi_sim tesseract-data-eng)
 
 install_desktop_pkgs "${KDE_PKGS[@]}"
 success "KDE Plasma installed."
