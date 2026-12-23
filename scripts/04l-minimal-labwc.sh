@@ -50,7 +50,7 @@ cleanup_sudo() {
         log "Security: Temporary sudo privileges revoked."
     fi
 }
-trap cleanup_sudo EXIT INT TERM
+trap cleanup_sudo EXIT
 
 # =======================================================================
 # Execution Phase
