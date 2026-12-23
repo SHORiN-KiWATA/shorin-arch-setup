@@ -169,6 +169,12 @@ environment {
 EOT
 fi
 
+# niri's environment block only reaches programs niri starts itself. Programs started by D-Bus or systemd, such as
+# the file chooser and the screen sharing dialog, would keep the system language, so pass the language on to them.
+if ! grep -q "dbus-update-activation-environment" "$INIR_USER_CONFIG"; then
+    echo 'spawn-at-startup "dbus-update-activation-environment" "--systemd" "LANG" "LANGUAGE"' | as_user tee -a "$INIR_USER_CONFIG" >/dev/null
+fi
+
 chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
 
 force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"

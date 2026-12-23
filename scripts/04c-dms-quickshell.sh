@@ -119,7 +119,7 @@ section "Config" "input method"
 if grep -q "^[[:space:]]*environment[[:space:]]*{" "$DMS_NIRI_CONFIG_FILE"; then
     log "Existing environment block found. Injecting fcitx variables..."
     if ! grep -q 'XMODIFIERS "@im=fcitx"' "$DMS_NIRI_CONFIG_FILE"; then
-        sed -i '/^[[:space:]]*environment[[:space:]]*{/a \    LC_CTYPE "en_US.UTF-8"\n    XMODIFIERS "@im=fcitx"\n    QT_IM_MODULES "wayland;fcitx"\n    QT_IM_MODULE "fcitx"\n    SDL_IM_MODULE "fcitx"\n    LANG "zh_CN.UTF-8"' "$DMS_NIRI_CONFIG_FILE"
+        sed -i '/^[[:space:]]*environment[[:space:]]*{/a \    LC_CTYPE "en_US.UTF-8"\n    XMODIFIERS "@im=fcitx"\n    QT_IM_MODULES "wayland;fcitx"\n    QT_IM_MODULE "fcitx"\n    SDL_IM_MODULE "fcitx"\n    LANGUAGE "zh_CN.UTF-8"\n    LANG "zh_CN.UTF-8"' "$DMS_NIRI_CONFIG_FILE"
     else
         log "Environment variables for fcitx already exist, skipping."
     fi
@@ -137,6 +137,12 @@ environment {
     LANG "zh_CN.UTF-8"
 }
 EOT
+fi
+
+# niri's environment block only reaches programs niri starts itself. Programs started by D-Bus or systemd, such as
+# the file chooser and the screen sharing dialog, would keep the system language, so pass the language on to them.
+if ! grep -q "dbus-update-activation-environment" "$DMS_NIRI_CONFIG_FILE"; then
+    echo 'spawn-at-startup "dbus-update-activation-environment" "--systemd" "LANG" "LANGUAGE" "LC_CTYPE"' >> "$DMS_NIRI_CONFIG_FILE"
 fi
 
 chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
