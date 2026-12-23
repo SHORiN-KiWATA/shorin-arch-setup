@@ -12,6 +12,10 @@ else
 fi
 log "installing Illogical Impulse End4 (Quickshell)..."
 
+VERIFY_LIST="/tmp/shorin_install_verify.list"
+# 上游安装器允许忽略失败的步骤，所以由 05-verify 再确认桌面的核心确实装上了
+echo "hyprland quickshell" > "$VERIFY_LIST"
+
 # ==============================================================================
 #  Identify User & DM Check
 # ==============================================================================
@@ -62,15 +66,20 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     # -- 后面是传给上游 ./setup install 的参数：
     #   --force          不逐条询问；第一次安装时会把冲突的配置备份到 ~/ii-original-dots-backup
     #   --skip-sysupdate 跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
-    if as_user bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate"; then
+    as_user bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate"
+    INSTALLER_STATUS=$?
+    rm -f "$INSTALLER_SCRIPT"
+    
+    if [ "$INSTALLER_STATUS" -eq 0 ]; then
         success "Illogical Impulse End4 installed successfully."
     else
-        # 安装失败不应该导致整个系统安装退出，所以只警告
-        warn "End4 installer returned an error code. You may need to install it manually."
+        # 不能继续：后面会启用登录管理器并把本模块记为完成，用户重启后没有桌面，重新运行也会跳过这里
+        error "End4 installation failed. Run the installer again to retry."
+        exit 1
     fi
-    rm -f "$INSTALLER_SCRIPT"
 else
-    warn "Failed to download installer script from $II_URL."
+    error "Failed to download installer script from $II_URL."
+    exit 1
 fi
 # === 隐藏多余的 Desktop 图标 ===
 section "Config" "Hiding useless .desktop files"
