@@ -44,7 +44,6 @@ cleanup_sudo() {
     fi
 }
 trap cleanup_sudo EXIT
-trap 'exit 130' INT TERM
 
 
 
