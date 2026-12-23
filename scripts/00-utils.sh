@@ -459,6 +459,10 @@ run_hide_desktop_file() {
     
     # 用一个 for 循环搞定所有调用
     for app in "${apps_to_hide[@]}"; do
+        # 「文件」和「设置」是 GNOME 自己的主力程序，在 GNOME 上不隐藏
+        case "$DESKTOP_ENV $app" in
+            "gnome org.gnome.Nautilus.desktop"|"gnome org.gnome.Settings.desktop") continue ;;
+        esac
         hide_desktop_file "/usr/share/applications/$app"
     done
     chown -R "$TARGET_USER:" "$HOME_DIR/.local/share/applications"
