@@ -46,8 +46,23 @@ echo "caelestia-shell hyprland" >> "$VERIFY_LIST"
 log "Installing the Caelestia CLI..."
 install_desktop_pkgs caelestia-cli
 
-# --noconfirm takes the default answer everywhere: ~/.config is backed up to ~/.config.bak,
-# only the default components are installed, and a setup from the old install.fish is migrated.
+# Caelestia backs up ~/.config to ~/.config.bak before overwriting files in it, but skips the backup
+# if there already is one. The next CLI version writes ~/caelestia-backup.tar.zst instead and stops
+# with an error if it exists. So move backups from earlier runs out of the way.
+BACKUP_TIME=$(date +%Y-%m-%d_%H-%M-%S)
+keep_old_backup() {
+    [[ -e "$1" || -L "$1" ]] || return 0
+    if ! as_user mv -T "$1" "$2"; then
+        error "Failed to rename $1. Your configs were not changed."
+        exit 1
+    fi
+    log "Renamed the earlier backup $1 to $2"
+}
+keep_old_backup "$HOME_DIR/.config.bak" "$HOME_DIR/.config.bak-$BACKUP_TIME"
+keep_old_backup "$HOME_DIR/caelestia-backup.tar.zst" "$HOME_DIR/caelestia-backup-$BACKUP_TIME.tar.zst"
+
+# --noconfirm takes the default answer everywhere: ~/.config is backed up, only the default
+# components are installed, and a setup from the old install.fish is migrated.
 # The installer writes the GTK theme with dconf, which needs a session bus.
 log "Installing the Caelestia dotfiles..."
 if exe as_user env -C "$HOME_DIR" dbus-run-session -- caelestia install --noconfirm; then
