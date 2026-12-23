@@ -29,5 +29,5 @@ foliate                                  # book reader
 linuxqq                     # Tencent QQ
 linuxqq-wayland-fix                      # fix wayland qq issues
 wechat-appimage                      # WeChat (AppImage)
-video-downloader                     #Video Downloader (YouTube/Bilibili)
+video-downloader                     # Video Downloader (YouTube/Bilibili)
 typora-free				 # markdown editor
