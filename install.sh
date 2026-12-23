@@ -390,18 +390,13 @@ else
     fi
 fi
 
-# ---- update keyring-----
-section "Pre-Flight" "Update Keyring"
-
-exe pacman -Sy --noconfirm archlinux-keyring
-exe pacman -Su --noconfirm
-
-
 # --- Global Update ---
 section "Pre-Flight" "System update"
 log "Ensuring system is up-to-date..."
 
-if exe pacman -Syyu --noconfirm; then
+# The keyring goes first: with an outdated one, signature checks of the other packages fail.
+# -yy, because the mirror may have just changed.
+if exe pacman -Syy --noconfirm --needed archlinux-keyring && exe pacman -Su --noconfirm; then
     success "System Updated."
 else
     error "System update failed. Check your network."

@@ -36,7 +36,10 @@ log "Root is Btrfs. Proceeding with pristine Snapshot Safety Net setup..."
 # ------------------------------------------------------------------------------
 # 【极致纯净】这里只装 snapper！不装任何多余工具
 log "Installing Snapper..."
-exe pacman -Syu --noconfirm --needed snapper
+if ! exe pacman -S --noconfirm --needed snapper; then
+    error "Failed to install snapper. Without it there is no snapshot to roll back to."
+    exit 1
+fi
 
 log "Configuring Snapper for Root..."
 if ! snapper list-configs | grep -q "^root "; then

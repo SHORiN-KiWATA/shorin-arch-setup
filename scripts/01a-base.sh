@@ -170,11 +170,8 @@ EOT
     success "archlinuxcn mirrors added."
 fi
 
-log "Refreshing official archlinux-keyring first ..."
-exe pacman -Sy --noconfirm archlinux-keyring
-
-log "Upgrading system..."
-exe pacman -Su --noconfirm
+log "Refreshing databases..."
+exe pacman -Syu --noconfirm
 
 log "Installing archlinuxcn-keyring..."
 if exe pacman -S --noconfirm --needed archlinuxcn-keyring; then
