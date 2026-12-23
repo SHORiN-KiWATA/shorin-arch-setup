@@ -63,10 +63,17 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     log "Executing End4 installer as user ($TARGET_USER)..."
     log "NOTE: The installer runs unattended. If a step fails, it asks whether to retry (Enter) or exit (e)."
     
+    # 上游要用 gsettings 写字体和深色模式，还要启用 ydotool 用户服务，都需要目标用户的会话总线。
+    # 从 root 运行时没有这条总线，gsettings 只打印警告就结束，设置不会保存，所以先启动目标用户的 systemd 实例。
+    TARGET_UID=$(id -u "$TARGET_USER")
+    exe systemctl start "user@$TARGET_UID.service"
+    
     # -- 后面是传给上游 ./setup install 的参数：
     #   --force          不逐条询问；第一次安装时会把冲突的配置备份到 ~/ii-original-dots-backup
     #   --skip-sysupdate 跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
-    as_user bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate"
+    as_user env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
+        bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate"
     INSTALLER_STATUS=$?
     rm -f "$INSTALLER_SCRIPT"
     
