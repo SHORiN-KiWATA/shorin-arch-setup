@@ -374,6 +374,10 @@ else
                     info_kv "Country" "$COUNTRY_CODE" "(Auto-detected)"
                     log "Running Reflector for $COUNTRY_CODE..."
                     if exe reflector $REFLECTOR_ARGS -c "$COUNTRY_CODE"; then
+                        # A mirror can have the new databases before the new packages. The others are
+                        # older then, so all of them answer 404. The official mirror has everything.
+                        grep -qE '^Server.*geo\.mirror\.pkgbuild\.com' /etc/pacman.d/mirrorlist ||
+                            echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' >> /etc/pacman.d/mirrorlist
                         success "Mirrors updated."
                         MIRROR_DONE=1
                     else
