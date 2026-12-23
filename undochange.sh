@@ -31,6 +31,15 @@ stop() {
 # 1. Check Root
 [ "$EUID" -eq 0 ] || stop "Please run as root (sudo $(basename "$0"))."
 
+# If the terminal is closed, a rollback goes on in the background, so the command could be started
+# twice. The log is in RAM: / can be full, and it is only needed until the restart.
+LOG="/run/shorin-undochange.log"
+exec 9>> "$LOG"
+if ! flock -n 9; then
+    RESULT="If its terminal was closed, wait. The computer restarts by itself when it is finished."
+    stop "A rollback is already running."
+fi
+
 # 2. Check Dependencies
 command -v snapper &> /dev/null || stop "Snapper is not installed."
 command -v btrfs-assistant &> /dev/null ||
@@ -222,7 +231,7 @@ fi
 
 # 5. Confirm
 echo -e "${YELLOW}>>> System Rollback (Target: '$TARGET_DESC')${NC}"
-[ "$REPLACED" = false ] || echo "The last rollback was not finished. This command finishes it."
+[ "$REPLACED" = false ] || echo "The last rollback was not finished. This command finishes it. The messages of the last rollback are in $LOG."
 echo "The computer will return to the following state and then reboot:"
 echo -e "  /      ${GREEN}${ROOT_DATE:-rolled back}${NC}"
 echo -e "  /home  ${GREEN}$HOME_STATE${NC}"
@@ -240,8 +249,14 @@ fi
 
 # 6. Rollback Root and Make It Bootable
 # If this is interrupted, the computer may not start. Running the command again finishes it.
-echo -e "${YELLOW}Do not turn off the computer and do not close this terminal until it restarts.${NC}"
+echo -e "${YELLOW}Do not turn off the computer. It restarts by itself when the rollback is finished.${NC}"
+echo "If you close this terminal, the rollback goes on, but you cannot see it. If the computer has not restarted after 10 minutes, run this command again."
 trap '' INT HUP TERM
+# Without a terminal, every command that prints something would fail. tee ignores the signals above
+# as well, and goes on with the log when the terminal is gone.
+exec > >(exec tee -a --output-error=warn "$LOG") 2>&1
+TEE_PID=$!
+trap 'exec >&- 2>&-; wait "$TEE_PID"' EXIT
 if [ "$REPLACED" = false ] && ! restore_snapshot / "$ROOT_SUBVOL" "$ROOT_ID"; then
     echo -e "${RED}Failed to restore /. Nothing was changed.${NC}"
     exit 1
@@ -261,7 +276,7 @@ done
 if [ -n "$HOME_ID" ] && ! restore_snapshot /home "$HOME_SUBVOL" "$HOME_ID"; then
     PROBLEMS+=("/home was not rolled back. It keeps its current files.")
 fi
-trap - INT HUP TERM
+trap - INT TERM
 
 # 8. Reboot
 if [ ${#PROBLEMS[@]} -eq 0 ]; then echo -e "${GREEN}System rollback successful.${NC}"; fi
@@ -273,7 +288,8 @@ echo "They use disk space. To delete one you no longer need, run: sudo btrfs sub
 
 if [ ${#PROBLEMS[@]} -gt 0 ]; then
     printf "${RED}%s${NC}\n" "${PROBLEMS[@]}"
-    read -r -p "Press Enter to reboot..."
+    # Without a terminal nobody can read this, so do not restart
+    read -r -p "Press Enter to reboot..." || exit 1
 else
     read -r -t 30 -p "Rebooting in 30 seconds. Press Enter to reboot now..."
 fi
