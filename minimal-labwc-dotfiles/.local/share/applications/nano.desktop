@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=nano
+Exec=nano %F
+TryExec=nano
+Icon=text-editor
+Terminal=true
+NoDisplay=true
+MimeType=text/plain;application/x-shellscript;
