@@ -20,7 +20,8 @@ if ! command -v fzf &> /dev/null; then
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
 
-trap 'echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
+SKIP_REQUESTED=false
+trap 'SKIP_REQUESTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
 
 section "Phase 6" "KDE Plasma Environment"
 
@@ -121,8 +122,7 @@ verify_installation() {
 
 if [ -f "$LIST_FILE" ]; then
     
-    REPO_APPS=()
-    AUR_APPS=()
+    SELECTED_APPS=()
 
     # ---------------------------------------------------------
     # 2.1 Countdown Logic
@@ -189,122 +189,47 @@ if [ -f "$LIST_FILE" ]; then
         fi
 
         # ---------------------------------------------------------
-        # 2.3 Categorize Selection
+        # 2.3 Parse Selection
         # ---------------------------------------------------------
         if [ -n "$SELECTED_RAW" ]; then
-            log "Processing selection..."
-            while IFS= read -r line; do
-                # Extract Name (Before TAB)
-                raw_pkg=$(echo "$line" | cut -f1 -d$'\t' | xargs)
-                [[ -z "$raw_pkg" ]] && continue
-                
-                # Legacy compatibility (imagemagick)
-                [ "$raw_pkg" == "imagemagic" ] && raw_pkg="imagemagick"
-
-                # Identify AUR vs Repo
-                if [[ "$raw_pkg" == AUR:* ]]; then
-                    clean_name="${raw_pkg#AUR:}"
-                    AUR_APPS+=("$clean_name")
-                elif [[ "$raw_pkg" == *"-git" ]]; then
-                    # Implicit AUR if ending in -git (Legacy logic support)
-                    AUR_APPS+=("$raw_pkg")
-                else
-                    REPO_APPS+=("$raw_pkg")
-                fi
-            done <<< "$SELECTED_RAW"
+            # Extract Name (Before TAB)
+            mapfile -t SELECTED_APPS < <(cut -f1 <<< "$SELECTED_RAW" | tr -d ' ')
         fi
     fi
 
-    info_kv "Scheduled" "Repo: ${#REPO_APPS[@]}" "AUR: ${#AUR_APPS[@]}"
-    
-    # 注入 FZF 选中的包到 Verify 列表
-    echo "${REPO_APPS[@]}" >> "$VERIFY_LIST"
-    echo "${AUR_APPS[@]}" >> "$VERIFY_LIST"
+    info_kv "Scheduled" "${#SELECTED_APPS[@]} packages"
 
     # ---------------------------------------------------------
     # 2.4 Install Applications
     # ---------------------------------------------------------
+    # yay handles repo and AUR packages alike, so everything goes into one batch.
+    if [ ${#SELECTED_APPS[@]} -gt 0 ]; then
+        log "Batch installing selected packages..."
+        exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${SELECTED_APPS[@]}"
 
-    # --- A. Install Repo Apps (BATCH MODE) ---
-    if [ ${#REPO_APPS[@]} -gt 0 ]; then
-        log "Phase 1: Batch Installing Repository Packages..."
-        
-        # Filter installed
-        REPO_QUEUE=()
-        for pkg in "${REPO_APPS[@]}"; do
-            if ! pacman -Qi "$pkg" &>/dev/null; then
-                REPO_QUEUE+=("$pkg")
-            fi
-        done
+        log "Verifying batch installation..."
+        for pkg in "${SELECTED_APPS[@]}"; do
+            SKIP_REQUESTED=false
+            for (( i=1; i<=3; i++ )); do
+                verify_installation "$pkg" && break
 
-        if [ ${#REPO_QUEUE[@]} -gt 0 ]; then
-            # Batch Install
-            exe runuser -u "$TARGET_USER" -- yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${REPO_QUEUE[@]}"
-            
-            # Verify Loop
-            log "Verifying batch installation..."
-            for pkg in "${REPO_QUEUE[@]}"; do
-                if ! verify_installation "$pkg"; then
-                    warn "Verification failed for '$pkg'. Retrying individually..."
-                    exe runuser -u "$TARGET_USER" -- yay -S --noconfirm --needed "$pkg"
-                    
-                    if ! verify_installation "$pkg"; then
-                        critical_failure_handler "$pkg (Repo)"
-                    else
-                        success "Verified: $pkg"
-                    fi
-                fi
-            done
-            success "Batch phase verified."
-        else
-            log "All selected repo packages are already installed."
-        fi
-    fi
+                warn "'$pkg' is not installed. Installing it individually ($i/3), press Ctrl+C to skip it..."
+                exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
 
-    # --- B. Install AUR Apps (SEQUENTIAL + RETRY) ---
-    if [ ${#AUR_APPS[@]} -gt 0 ]; then
-        log "Phase 2: Installing AUR Packages (Sequential)..."
-        log "Hint: Use Ctrl+C to skip a specific package download step."
-
-        for aur_pkg in "${AUR_APPS[@]}"; do
-            if pacman -Qi "$aur_pkg" &>/dev/null; then
-                log "Skipping '$aur_pkg' (Already installed)."
-                continue
-            fi
-            
-            log "Installing AUR: $aur_pkg ..."
-            install_success=false
-            max_retries=2
-            
-            for (( i=0; i<=max_retries; i++ )); do
-                if [ $i -gt 0 ]; then
-                    warn "Retry $i/$max_retries for '$aur_pkg' in 3 seconds..."
-                    sleep 3
-                fi
-                
-                runuser -u "$TARGET_USER" -- yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$aur_pkg"
-                EXIT_CODE=$?
-
-                # Handle Ctrl+C skip
-                if [ $EXIT_CODE -eq 130 ]; then
-                    warn "Skipped '$aur_pkg' by user request (Ctrl+C)."
-                    break # Skip retries for this package
-                fi
-
-                if verify_installation "$aur_pkg"; then
-                    install_success=true
-                    success "Installed $aur_pkg"
-                    break
-                else
-                    warn "Attempt $((i+1)) failed for $aur_pkg"
-                fi
+                # yay exits with 1 on Ctrl+C, so the INT trap tells a skip from a failure
+                [ "$SKIP_REQUESTED" = true ] && break
             done
 
-            if [ "$install_success" = false ] && [ $EXIT_CODE -ne 130 ]; then
-                # Trigger critical failure if not skipped by user
-                critical_failure_handler "$aur_pkg (AUR)"
+            if verify_installation "$pkg"; then
+                # 注入 Verify 列表 (跳过的包不写入，否则 05-verify 会判定安装不完整)
+                echo "$pkg" >> "$VERIFY_LIST"
+            elif [ "$SKIP_REQUESTED" = true ]; then
+                warn "Skipped '$pkg' by user request (Ctrl+C)."
+            else
+                critical_failure_handler "$pkg"
             fi
         done
+        success "Selected packages verified."
     fi
 
 else
