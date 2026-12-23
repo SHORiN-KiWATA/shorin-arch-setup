@@ -185,7 +185,7 @@ spawn-at-startup "waybar"
 // 剪贴板守护进程
 	//cliphist
 spawn-at-startup "wl-paste" "--watch" "cliphist" "store"
-// 闲置时自动熄屏锁屏睡眠的脚本，说实话这东西毫无用处，super+alt+P可以熄屏休眠
+// 闲置时自动熄屏锁屏睡眠的脚本，说实话这东西毫无用处，super+alt+P可以锁屏并休眠
 // spawn-at-startup "~/.config/niri/scripts/swayidle.sh"
 // 自动开启护眼模式,经纬度设置位置
 spawn-at-startup "~/.config/niri/scripts/toggle-wlsunset"
