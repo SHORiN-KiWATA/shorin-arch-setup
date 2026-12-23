@@ -35,7 +35,7 @@ cleanup_sudo() {
         log "Security: Temporary sudo privileges revoked."
     fi
 }
-trap cleanup_sudo EXIT INT TERM
+trap cleanup_sudo EXIT
 
 # ==============================================================================
 # 1. 安装你的专属硬件检测工具

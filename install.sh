@@ -425,8 +425,11 @@ for module in "${MODULES[@]}"; do
     
     section "Module ${CURRENT_STEP}/${TOTAL_STEPS}" "$module"
     
+    # The module decides whether Ctrl+C stops it (exit code 130) or only skips an item (99-apps).
+    trap : INT
     bash "$script_path"
     exit_code=$?
+    trap 'exit 130' INT
     
     if [ $exit_code -eq 0 ]; then
         echo "$module" >> "$STATE_FILE"
