@@ -392,9 +392,23 @@ else
     fi
 fi
 
+# The command from the README downloads everything again and starts from the beginning
+RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh
+     If the computer was restarted since, run the command from the README again."
+
+interrupted() {
+    echo ""
+    log "Script interrupted by user (Ctrl+C)."
+    # Otherwise the next run finds the database locked
+    wait_for_pacman
+    log "$RESUME_HINT"
+    exit 130
+}
+
 # --- Global Update ---
 section "Pre-Flight" "System update"
 log "Ensuring system is up-to-date..."
+trap interrupted INT
 
 # The keyring goes first: with an outdated one, signature checks of the other packages fail.
 # -yy, because the mirror may have just changed.
@@ -405,10 +419,6 @@ else
     error "System update failed. The messages from pacman above show the reason."
     exit 1
 fi
-
-# The command from the README downloads everything again and starts from the beginning
-RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh
-     If the computer was restarted since, run the command from the README again."
 
 # --- Module Loop ---
 for module in "${MODULES[@]}"; do
@@ -442,12 +452,7 @@ for module in "${MODULES[@]}"; do
         success "Module $module completed."
         LOG_DONE=$(wc -l < "$TEMP_LOG_FILE")
     elif [ $exit_code -eq 130 ]; then
-        echo ""
-        log "Script interrupted by user (Ctrl+C)."
-        # Otherwise the next run finds the database locked
-        wait_for_pacman
-        log "$RESUME_HINT"
-        exit 130
+        interrupted
     else
         write_log "FATAL" "Module $module failed with exit code $exit_code"
         # Something is missing from the desktop: install it again next time, not only check again.
@@ -464,16 +469,17 @@ done
 section "Completion" "System Cleanup"
 
 log "Cleaning Pacman/Yay cache..."
-exe pacman -Sc --noconfirm
-
-detect_target_user
-
+# Left by interrupted downloads. First, because "pacman -Sc" prints an error for each of them.
 for dir in /var/cache/pacman/pkg/download-*/; do
     if [ -d "$dir" ]; then
         echo "Found residual directory: $dir, cleaning up..."
         rm -rf "$dir"
     fi
 done
+
+exe pacman -Sc --noconfirm
+
+detect_target_user
 
 rm -f "$VERIFY_LIST"
 
