@@ -85,6 +85,11 @@ else
     warn "Could not install the input method. To install it later, run: yay -S $FCITX_PKGS"
 fi
 
+# 可选的语言模型，让长句候选更准。下载 318 MiB，不装桌面时用不到
+if [ "$DESKTOP_ENV" != "none" ] && ! exe as_user yay -S --noconfirm --needed rime-wanxiang-gram-zh-hans; then
+    warn "Could not install the Rime language model. To install it later, run: yay -S rime-wanxiang-gram-zh-hans"
+fi
+
 # ------------------------------------------------------------------------------
 # 4. Bluetooth (Smart Detection)
 # ------------------------------------------------------------------------------
