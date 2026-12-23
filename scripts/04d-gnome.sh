@@ -368,7 +368,7 @@ if command -v flatpak &>/dev/null; then
 fi
 
 log "Installing shell tools..."
-SHELL_TOOLS_PKGS="starship eza fish zoxide jq timg imagemagick shorin-contrib-git bat shorin-proton-wrapper-git litemiyu-bin"
+SHELL_TOOLS_PKGS="starship eza fish zoxide yazi jq timg imagemagick shorin-contrib-git bat shorin-proton-wrapper-git litemiyu-bin"
 install_pkgs $SHELL_TOOLS_PKGS
 
 as_user shorin link
