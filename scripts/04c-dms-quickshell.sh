@@ -138,8 +138,10 @@ force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
 section "Config" "file manager"
 
 log "Configuring nautilus"
-install_desktop_pkgs ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal xdg-terminal-exec file-roller gnome-keyring \
-    gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow
+install_desktop_pkgs nautilus gnome-keyring xdg-terminal-exec
+# 缩略图、压缩包、Windows 共享文件夹和右键菜单里的「在终端中打开」，没有也不影响使用桌面
+install_optional_pkgs ffmpegthumbnailer gst-plugins-base gst-plugins-good gst-libav icoextract python-pillow \
+    file-roller gvfs-smb nautilus-open-any-terminal
 # 默认终端处理
 if ! grep -qs "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
     echo 'kitty.desktop' | as_user tee -a "$HOME_DIR/.config/xdg-terminals.list" >/dev/null
@@ -148,7 +150,9 @@ fi
 # if [ ! -f /usr/local/bin/gnome-terminal ] || [ -L /usr/local/bin/gnome-terminal ]; then
 #   exe ln -sf /usr/bin/kitty /usr/local/bin/gnome-terminal
 # fi
-sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
+if pacman -T nautilus-open-any-terminal >/dev/null; then
+    sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
+fi
 
 as_user mkdir -p "$HOME_DIR/Templates"
 as_user touch "$HOME_DIR/Templates/new"
