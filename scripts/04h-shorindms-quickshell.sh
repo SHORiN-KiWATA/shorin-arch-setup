@@ -97,7 +97,7 @@ fi
 # ==============================================================================
 # STEP 4: Static Resources
 # ==============================================================================
-section "Shorin DMS" "Wallpapers & Tutorials"
+section "Shorin DMS" "Wallpapers"
 
 log "Deploying wallpapers..."
 WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
@@ -109,12 +109,9 @@ if [ -d "$WALLPAPER_SOURCE_DIR" ]; then
 fi
 
 # ==============================================================================
-# Finalization & Auto-Login
+# Finalization & Display Manager
 # ==============================================================================
-section "Final" "Auto-Login & Cleanup"
-
-
-log "Cleaning up legacy TTY autologin configs..."
+section "Final" "Display Manager"
 
 if [ "$SKIP_DM" = true ]; then
     warn "You will need to start your session manually from the TTY."

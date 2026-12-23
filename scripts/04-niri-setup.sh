@@ -71,10 +71,6 @@ fi
 # ==============================================================================
 section "Step 3/3" "Cleanup & Boot Configuration"
 
-
-
-log "Cleaning up legacy TTY autologin configs..."
-
 if [ "$SKIP_DM" = true ]; then
     warn "You will need to start your session manually from the TTY."
 else
