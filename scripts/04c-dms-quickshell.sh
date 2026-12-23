@@ -58,6 +58,12 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
         fi
     fi
 
+    # duxinstall 没有替换快捷键文件的参数，已有的会原样保留，例如 Shorin DMS Niri 的，所以装完后另外替换
+    HAD_BINDS="false"
+    if [[ -s "$HOME_DIR/.config/niri/dms/binds.kdl" ]]; then
+        HAD_BINDS="true"
+    fi
+
     log "Executing DMS installer as user ($TARGET_USER)..."
     # 给出 --compositor 和 --term 后 duxinstall 会无人值守运行，可选组件（包括登录管理器 dux-greeter）默认不安装。
     # 已有的 niri、kitty 配置默认会被保留，这样装完没有 DMS 的快捷键，所以用 --replace-configs 换成 DMS 的配置。
@@ -66,6 +72,11 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
         success "DMS installed successfully."
         # 放在安装成功之后，这样安装失败时，用户原来的桌面不受影响
         disable_panel_services
+        # --skip-existing：niri 和 kitty 的配置刚刚装好，这里只换快捷键。原来的快捷键由 dms 备份，并显示位置。
+        if [[ "$HAD_BINDS" == "true" ]] &&
+            ! exe as_user dms setup headless --compositor niri --terminal kitty --skip-existing --stock-binds; then
+            warn "Your previous keybinds are still in use. To switch to the DMS ones, run: dms setup headless --compositor niri --terminal kitty --skip-existing --stock-binds"
+        fi
         # 上游替换之前会把原来的文件备份成 <文件名>.backup.<日期_时间>，这次的备份一定比刚下载的安装脚本新。
         find -H "$HOME_DIR/.config/niri" "$HOME_DIR/.config/kitty" -maxdepth 1 -name '*.backup.*' -newer "$INSTALLER_SCRIPT" |
             while read -r backup; do
