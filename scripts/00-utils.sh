@@ -743,7 +743,6 @@ check_dm_conflict() {
 #
 # 会话文件用 TryExec 声明它需要的程序，没装就不应该显示，但 ly 不看这一项。
 # 例如 hyprland 包自带的 hyprland-uwsm.desktop 需要 uwsm，没有装也会列出来。
-# ly 第一次启动时选中读目录读到的最后一个会话，顺序由文件系统决定，有可能正好选中它。
 # 写进 NoExtract 是因为只删文件的话，下次更新那个包时它又会回来。
 # ==============================================================================
 hide_unstartable_sessions() {
@@ -760,52 +759,74 @@ hide_unstartable_sessions() {
 }
 
 # ==============================================================================
-# set_ly_session - 全新安装后第一次开机时，让 ly 选中会话 $1
+# list_ly_sessions - 列出 ly 登录界面里的会话，每行一个，第一行是 0 号
 #
-# ly 没有「默认会话」这个设置。有上次登录的记录就选记录里的，没有就选读目录读到的最后一个，
-# 顺序由文件系统决定。所以先替它写好这份记录，用户登录一次之后，ly 会自己改写。
-#   - 会话记的是编号：0 是 shell，1 是 xinitrc，后面按读目录的顺序数 wayland-sessions 和 xsessions，
-#     所以要用不排序的 ls -U。编号不对时，ly 只是默认选中别的会话，仍然能登录。
+# ly 只认编号：先是 shell 和 xinitrc（可以在配置里关掉），后面按读目录的顺序数，所以用不排序的 ls -U。
+# ==============================================================================
+list_ly_sessions() {
+    local dir
+    grep -qsE '^shell *= *false' /etc/ly/config.ini || echo shell
+    grep -qsE '^xinitrc *= *null' /etc/ly/config.ini || echo xinitrc
+    for dir in /usr/share/wayland-sessions /usr/share/xsessions /etc/ly/custom-sessions; do
+        ls -U "$dir" 2>/dev/null | sed -n "s|.*\.desktop$|$dir/&|p"
+    done
+}
+
+# ==============================================================================
+# select_ly_session - 让 ly 默认选中刚装好的桌面
+#
+# 用法: select_ly_session <会话名> <安装之前 list_ly_sessions 的输出>
+#   会话名是 /usr/share/wayland-sessions 里的文件名，不带 .desktop，例如 hyprland。
+#
+# ly 没有「默认会话」这个设置。它选中上次登录的用户和这个用户上次用的会话，没有记录就选最后一个会话，
+# 所以要替它写好这份记录。会话记的是编号，装了新桌面以后旧编号可能指向别的会话，
+# 所以 ly 早就启用、已经有记录时也要重写。
+#   - 目标用户换成新装的桌面，其他用户仍然用原来的会话，编号按安装前后的列表换算。
 #   - 用户要和 ly 一样按 passwd 的顺序全部写上。第一行是上次登录的用户在里面排第几，
 #     少写了人，ly 以后就记不住上次登录的用户和会话。
+#   - 编号不对时，ly 只是默认选中别的会话，仍然能登录。
 # ==============================================================================
-set_ly_session() {
-    local number record
-    # 已经有记录，说明用户用 ly 登录过，保留用户自己选的会话
-    if [ -e /etc/ly/save.txt ] || [ -e /etc/ly/save.ini ]; then
-        return 0
-    fi
+select_ly_session() {
+    local record
+    # 用别的登录管理器，或者没有登录界面
+    compgen -G '/etc/systemd/system/*.wants/ly*@*.service' >/dev/null || return 0
 
-    number=$(ls -U /usr/share/wayland-sessions /usr/share/xsessions 2>/dev/null | grep '\.desktop$' |
-        awk -v file="$1.desktop" '$0 == file { print NR + 1; exit }')
-    record=$(getent passwd | awk -F: -v user="$TARGET_USER" -v session="$number" '
-        $3 == 0 || ($3 >= 1000 && $3 <= 60513) { if ($1 == user) last = n + 0; n++; list = list $1 ":" session "\n" }
-        END { if (session != "" && last != "") printf "%d\n%s", last, list }')
+    hide_unstartable_sessions
+
+    record=$(awk -F: -v target="$TARGET_USER" -v session="/usr/share/wayland-sessions/$1.desktop" '
+        FILENAME == ARGV[1] { before[FNR - 1] = $0; next }
+        FILENAME == ARGV[2] { now[$0] = FNR - 1; next }
+        FILENAME == ARGV[3] { if (FNR > 1 && $2 ~ /^[0-9]+$/) saved[$1] = $2; next }
+        !(session in now) { exit }
+        $3 == 0 || ($3 >= 1000 && $3 <= 60513) {
+            number = now[session]
+            if ($1 == target) last = n + 0
+            else if ($1 in saved) number = (before[saved[$1]] in now) ? now[before[saved[$1]]] : saved[$1]
+            list = list $1 ":" number "\n"
+            n++
+        }
+        END { if (last != "") printf "%d\n%s", last, list }
+    ' <(echo "$2") <(list_ly_sessions) <(cat /etc/ly/save.txt 2>/dev/null) <(getent passwd))
     if [ -z "$record" ]; then
         warn "Could not select '$1' on the login screen. If another desktop is selected there, change it with the arrow keys."
         return 0
     fi
-    log "Selecting '$1' on the login screen for the first login..."
+    log "Selecting '$1' on the login screen..."
     echo "$record" > /etc/ly/save.txt
+    # 旧版 ly 的记录。有它在，ly 就不看 save.txt
+    rm -f /etc/ly/save.ini
 }
 
 # ==============================================================================
-# setup_ly - 安装并配置 ly 显示管理器
+# setup_ly - 安装并启用 ly 显示管理器
 #
-# 用法: setup_ly [会话名]
-#   会话名是 /usr/share/wayland-sessions 里的文件名，不带 .desktop，例如 setup_ly hyprland。
-#   写了会话名，第一次开机时登录界面默认选中它，也选中目标用户。
+# 默认选中哪个会话由 install.sh 在桌面装好之后设置，见 select_ly_session。
 # ==============================================================================
 setup_ly() {
     log "Installing ly display manager..."
     if ! exe pacman -S --noconfirm --needed ly; then
         error "Failed to install the ly display manager."
         exit 1
-    fi
-
-    hide_unstartable_sessions
-    if [ -n "${1:-}" ]; then
-        set_ly_session "$1"
     fi
 
     # 启用服务

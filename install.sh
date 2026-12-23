@@ -295,18 +295,19 @@ MANDATORY_MODULES=(
 
 ALL_MODULES=("${MANDATORY_MODULES[@]}" "${OPTIONAL_MODULES[@]}")
 
+# SESSION is the name of the login session, see select_ly_session in 00-utils.sh
 case "$DESKTOP_ENV" in
-    shorinniri)    ALL_MODULES+=("04-niri-setup.sh") ;;
-    minimalniri)   ALL_MODULES+=("04j-minimal-niri.sh") ;;
-    kde)           ALL_MODULES+=("04b-kdeplasma-setup.sh") ;;
-    end4)          ALL_MODULES+=("04e-illogical-impulse-end4-quickshell.sh") ;;
-    dms)           ALL_MODULES+=("04c-dms-quickshell.sh") ;;
-    inir)          ALL_MODULES+=("04m-inir-quickshell.sh") ;;
-    shorindmsgit)  ALL_MODULES+=("04h-shorindms-quickshell.sh") ;;
-    shorinnocniri) ALL_MODULES+=("04k-shorin-noctalia-quickshell.sh") ;;
-    caelestia)     ALL_MODULES+=("04g-caelestia-quickshell.sh") ;;
-    gnome)         ALL_MODULES+=("04d-gnome.sh") ;;
-    minimallabwc)  ALL_MODULES+=("04l-minimal-labwc.sh") ;;
+    shorinniri)    ALL_MODULES+=("04-niri-setup.sh");                         SESSION=niri ;;
+    minimalniri)   ALL_MODULES+=("04j-minimal-niri.sh");                      SESSION=niri ;;
+    kde)           ALL_MODULES+=("04b-kdeplasma-setup.sh");                   SESSION=plasma ;;
+    end4)          ALL_MODULES+=("04e-illogical-impulse-end4-quickshell.sh"); SESSION=hyprland ;;
+    dms)           ALL_MODULES+=("04c-dms-quickshell.sh");                    SESSION=niri ;;
+    inir)          ALL_MODULES+=("04m-inir-quickshell.sh");                   SESSION=niri ;;
+    shorindmsgit)  ALL_MODULES+=("04h-shorindms-quickshell.sh");              SESSION=niri ;;
+    shorinnocniri) ALL_MODULES+=("04k-shorin-noctalia-quickshell.sh");        SESSION=niri ;;
+    caelestia)     ALL_MODULES+=("04g-caelestia-quickshell.sh");              SESSION=hyprland ;;
+    gnome)         ALL_MODULES+=("04d-gnome.sh");                             SESSION=gnome ;;
+    minimallabwc)  ALL_MODULES+=("04l-minimal-labwc.sh");                     SESSION=labwc ;;
     none)          log "Skipping Desktop Environment installation." ;;
     *)             warn "Unknown selection, skipping desktop setup." ;;
 esac
@@ -315,6 +316,9 @@ mapfile -t MODULES < <(printf "%s\n" "${ALL_MODULES[@]}" | sort -u)
 
 TOTAL_STEPS=${#MODULES[@]}
 CURRENT_STEP=0
+
+# Before any package changes, because select_ly_session needs the old order
+LY_SESSIONS_BEFORE=$(list_ly_sessions)
 
 # --- Mirrorlist (State Aware) ---
 section "Pre-Flight" "Mirrorlist Optimization"
@@ -460,6 +464,10 @@ for module in "${MODULES[@]}"; do
         # The check runs every time: a resumed run may install another desktop
         if [ "$module" != "05-verify-desktop.sh" ]; then echo "$module" >> "$STATE_FILE"; fi
         success "Module $module completed."
+        if [[ "$module" == 04* ]]; then
+            detect_target_user
+            select_ly_session "$SESSION" "$LY_SESSIONS_BEFORE"
+        fi
         LOG_DONE=$(wc -l < "$TEMP_LOG_FILE")
     elif [ $exit_code -eq 130 ]; then
         interrupted
