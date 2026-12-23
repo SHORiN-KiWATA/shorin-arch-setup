@@ -21,9 +21,14 @@ if [ -f "$VERIFY_LIST" ]; then
     
     if [ ${#CHECK_PKGS[@]} -gt 0 ]; then
         log "Verifying ${#CHECK_PKGS[@]} explicit packages..."
-        MISSING_PKGS=$(pacman -T "${CHECK_PKGS[@]}" 2>/dev/null)
+        MISSING_PKGS=$(pacman -T "${CHECK_PKGS[@]}")
+        PACMAN_STATUS=$?
         
-        if [ -n "$MISSING_PKGS" ]; then
+        # 0 是全部满足，127 是有缺的，其他是 pacman 自己出错，这时没有输出，不能当成全部已安装
+        if [ $PACMAN_STATUS -ne 0 ] && [ $PACMAN_STATUS -ne 127 ]; then
+            error "The packages could not be verified. The messages from pacman above show the reason."
+            exit 1
+        elif [ -n "$MISSING_PKGS" ]; then
             echo ""
             error "SOFTWARE INSTALLATION INCOMPLETE!"
             echo -e "   ${DIM}The following packages failed to install:${NC}"

@@ -126,9 +126,10 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 5/8" "Power Management"
 
-if pacman -Qq tuned-ppd &>/dev/null; then
-    # 用户自己的选择，它和 power-profiles-daemon 提供同样的功能，互相冲突
-    log "tuned-ppd is already installed. Keeping it."
+# tuned-ppd 和 tlp-pd 也提供 power-profiles-daemon，并和它冲突。用户装了哪个就保留哪个
+PPD_PROVIDER=$(pacman -Qq power-profiles-daemon 2>/dev/null)
+if [ -n "$PPD_PROVIDER" ] && [ "$PPD_PROVIDER" != "power-profiles-daemon" ]; then
+    log "$PPD_PROVIDER is already installed. Keeping it."
 elif install_pkgs power-profiles-daemon; then
     exe systemctl enable --now power-profiles-daemon
     success "Power profiles daemon enabled."
