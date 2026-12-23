@@ -443,12 +443,8 @@ for module in "${MODULES[@]}"; do
     elif [ $exit_code -eq 130 ]; then
         echo ""
         log "Script interrupted by user (Ctrl+C)."
-        # Ctrl+C can end yay and sudo while pacman still finishes writing the current package.
-        # Without this, the next run would find the database locked.
-        for _ in {1..120}; do
-            pgrep -x pacman >/dev/null || break
-            sleep 1
-        done
+        # Otherwise the next run finds the database locked
+        wait_for_pacman
         log "$RESUME_HINT"
         exit 130
     else

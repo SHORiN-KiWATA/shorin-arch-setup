@@ -411,6 +411,19 @@ Defaults!/usr/bin/pacman,/usr/bin/paru,/usr/bin/yay !use_pty
 EOF
 }
 
+# 用法: wait_for_pacman
+# 按 Ctrl+C 之后，yay 立即退出，但 pacman 要写完当前的包才停，这期间一直占着数据库锁。
+# 等它结束，最多 5 分钟。没有 pacman 在运行时，锁是以前残留的，不等，也不替用户删除。
+wait_for_pacman() {
+    local i
+    for (( i = 0; i < 300; i++ )); do
+        [ -e /var/lib/pacman/db.lck ] && pgrep -x pacman >/dev/null || return 0
+        [ "$i" -eq 0 ] && log "Waiting for pacman to finish the current package..."
+        sleep 1
+    done
+    warn "pacman is still running after 5 minutes. The next steps may fail."
+}
+
 
 hide_desktop_file() {
     local source_file="$1"
