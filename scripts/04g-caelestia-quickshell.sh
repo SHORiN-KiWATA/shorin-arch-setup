@@ -64,7 +64,8 @@ replace_conflicting_pkg() {
         exit 1
     fi
 }
-# Caelestia needs a current git version. The one End4 builds provides quickshell-git too, but is too old.
+# Caelestia's README asks for the git version, not the latest tagged one. End4 builds a tagged version (v0.3.2)
+# that also provides quickshell-git, so Caelestia would keep using it.
 replace_conflicting_pkg quickshell quickshell-git
 # A package from End4 depends on adw-gtk-theme-git by name, which would block the replacement.
 replace_conflicting_pkg adw-gtk-theme adw-gtk-theme --assume-installed adw-gtk-theme-git
