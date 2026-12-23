@@ -85,7 +85,7 @@ fi
 
 # shorin-contrib
 log "Linking shorin-contrib..."
-as_user shorin link
+as_user shorin link || exit 1
 as_user litemiyu shellhook install --shell fish --replace
 # 默认终端处理
 log "Configuring default terminal..."
