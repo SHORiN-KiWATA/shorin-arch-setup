@@ -109,8 +109,8 @@ BT_FOUND=false
 if lsusb | grep -qi "bluetooth"; then BT_FOUND=true; fi
 # 2. Check PCI
 if lspci | grep -qi "bluetooth"; then BT_FOUND=true; fi
-# 3. Check RFKill
-if rfkill list bluetooth >/dev/null 2>&1; then BT_FOUND=true; fi
+# 3. Check RFKill (it exits with 0 even when there is no device, so look at the output)
+if [ -n "$(rfkill list bluetooth 2>/dev/null)" ]; then BT_FOUND=true; fi
 
 if [ "$BT_FOUND" = true ]; then
     info_kv "Hardware" "Detected"
