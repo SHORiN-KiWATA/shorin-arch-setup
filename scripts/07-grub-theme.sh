@@ -34,7 +34,7 @@ manage_kernel_param() {
     local words=() kept=() word line
     
     # 这个文件是 shell 语法，和 grub-mkconfig 一样直接加载，单引号、双引号都能读对
-    read -ra words <<<"$(. "$conf_file" >/dev/null; echo "${GRUB_CMDLINE_LINUX_DEFAULT:-}")"
+    read -rd '' -a words <<<"$(. "$conf_file" >/dev/null; echo "${GRUB_CMDLINE_LINUX_DEFAULT:-}")"
     
     for word in "${words[@]}"; do
         if [ "$word" = "$param" ]; then continue; fi
@@ -44,13 +44,17 @@ manage_kernel_param() {
     if [ "$action" == "add" ]; then kept+=("$param"); fi
     
     line="GRUB_CMDLINE_LINUX_DEFAULT=\"$(sed 's/[\\"$`]/\\&/g' <<<"${kept[*]}")\""
-    if grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file"; then
-        local content
-        content=$(LINE="$line" awk '/^GRUB_CMDLINE_LINUX_DEFAULT=/ {print ENVIRON["LINE"]; next} {print}' "$conf_file")
-        printf '%s\n' "$content" > "$conf_file"
-    else
-        echo "$line" >> "$conf_file"
+    # 换掉最后一处，它才是生效的那处。没有这一行，或者原来的值跨多行、只换第一行会写坏文件时，
+    # 在末尾加一行，它会盖过前面的
+    local content
+    content=$(LINE="$line" awk '
+        NR == FNR { if (/^GRUB_CMDLINE_LINUX_DEFAULT=/) last = FNR; next }
+        FNR == last { print ENVIRON["LINE"]; next }
+        { print }' "$conf_file" "$conf_file")
+    if ! grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file" || ! bash -n <<<"$content" 2>/dev/null; then
+        content="$(<"$conf_file")"$'\n'"$line"
     fi
+    printf '%s\n' "$content" > "$conf_file"
 }
 
 cleanup_minegrub() {
