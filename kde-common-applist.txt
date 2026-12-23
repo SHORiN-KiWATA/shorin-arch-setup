@@ -27,6 +27,7 @@ easyeffects                              # Audio Effects for PipeWire (Equalizer
 foliate                                  # book reader
 # --- AUR Packages (Social) ---
 linuxqq                     # Tencent QQ
+linuxqq-wayland-fix-git                  # fix wayland qq issues
 wechat-appimage                      # WeChat (AppImage)
 video-downloader                     #Video Downloader (YouTube/Bilibili)
 typora-free				 # markdown editor
