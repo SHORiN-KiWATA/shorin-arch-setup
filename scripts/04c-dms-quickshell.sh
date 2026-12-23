@@ -195,6 +195,8 @@ rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
     warn "You will need to start your session manually from the TTY."
+elif [[ -L /etc/systemd/system/display-manager.service ]]; then
+    log "The DMS installer has already enabled a display manager (dux-greeter), skipping ly."
 else
     setup_ly
 fi
