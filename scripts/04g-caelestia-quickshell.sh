@@ -77,11 +77,10 @@ fi
 # ==============================================================================
 section "config" "file manager"
 
-if ! command -v thunar; then
-    
-    exe yay -S --needed --noconfirm thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome rime-wanxiang-gram-zh-hans
-    
-fi
+# Caelestia installs thunar itself, but not the packages for thumbnails, archives and network shares
+FM_PKGS="thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome rime-wanxiang-gram-zh-hans"
+echo "$FM_PKGS" >> "$VERIFY_LIST"
+exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FM_PKGS
 
 # === 隐藏多余的 Desktop 图标 ===
 section "Config" "Hiding useless .desktop files"
