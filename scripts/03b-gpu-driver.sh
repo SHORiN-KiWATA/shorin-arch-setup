@@ -33,8 +33,8 @@ if command -v chwd >/dev/null 2>&1; then
 else
     log "Installing chwd-arch-git from AUR..."
     if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git; then
-        error "Failed to install chwd. Run the installer again, or leave out 'Hardware Drivers' in the menu."
-        exit 1
+        warn "chwd could not be installed, so no hardware drivers were installed. To install them later, run: yay -S chwd-arch-git && sudo chwd -a"
+        exit 0
     fi
 fi
 
@@ -42,13 +42,15 @@ fi
 # 2. 自动检测并安装驱动
 # ==============================================================================
 log "Running Automated Hardware Detection and Driver Installation..."
-# -a 自动配置所有匹配的 PCI 设备。没有需要装的驱动时也返回 0，返回非 0 就是真的失败了
+# -a 自动配置所有匹配的 PCI 设备，没有需要装的驱动时也返回 0。它碰到第一个失败的配置就停止，
+# 失败的可能是显卡，也可能是掌机、电源管理等配置，所以只警告，并列出没有装上的
 if exe chwd -a; then
     success "Hardware drivers installed via chwd."
 else
-    # 不能只警告：装完会清屏并重启，用户看不到，而缺少显卡驱动时桌面可能打不开
-    error "chwd failed to install the drivers. Run the installer again, or leave out 'Hardware Drivers' in the menu."
-    exit 1
+    # 每个设备的表格里，第一行就是 -a 要装的配置
+    MISSING=$(comm -23 <(chwd --list | awk '/^╞/ { getline; print $2 }' | sort -u) \
+        <(chwd --list-installed | awk '/^│/ { print $2 }' | sort -u) | xargs)
+    warn "These chwd hardware profiles were not installed: ${MISSING:-unknown}. To try again later, run: sudo chwd -a"
 fi
 
 log "Module 03b completed."

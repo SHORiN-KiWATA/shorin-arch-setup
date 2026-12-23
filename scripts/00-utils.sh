@@ -399,14 +399,15 @@ as_user() {
 
 # 临时允许目标用户免密使用 sudo，yay 和 makepkg 需要。脚本退出时自动撤销，断电等来不及撤销的情况
 # 由 NOTAFTER 兜底，一天后规则失效。先调用 detect_target_user。
-# !use_pty：sudo 默认把 pacman 放进单独的伪终端，按 Ctrl+C 时只有 pacman 收到，脚本不知道用户要中断。
+# !use_pty：sudo 默认把命令放进单独的伪终端，按 Ctrl+C 时只有这个命令收到，脚本不知道用户要中断。
+# chwd 会用 sudo 运行 paru 或 yay。
 # 需要另加规则的脚本，可以在调用之后追加到 "$SUDO_TEMP_FILE"。
 grant_temp_sudo() {
     SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
     trap 'rm -f "$SUDO_TEMP_FILE"' EXIT
     install -m 440 /dev/stdin "$SUDO_TEMP_FILE" <<EOF
 $TARGET_USER ALL=(ALL) NOTAFTER=$(date -u -d '+1 day' +%Y%m%d%H%M%SZ) NOPASSWD: ALL
-Defaults!/usr/bin/pacman !use_pty
+Defaults!/usr/bin/pacman,/usr/bin/paru,/usr/bin/yay !use_pty
 EOF
 }
 
