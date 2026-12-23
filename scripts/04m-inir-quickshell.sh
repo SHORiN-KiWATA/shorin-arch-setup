@@ -11,7 +11,6 @@ else
     exit 1
 fi
 
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 log "Installing iNiR..."
@@ -136,9 +135,8 @@ force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
 # ==============================================================================
 section "Config" "file manager"
 
-FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exec file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
-echo "$FM_PKGS" >> "$VERIFY_LIST"
-exe as_user paru -S --noconfirm --needed $FM_PKGS
+install_desktop_pkgs ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal xdg-terminal-exec file-roller gnome-keyring \
+    gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow
 # 默认终端处理
 if ! grep -qs "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
     echo 'kitty.desktop' | as_user tee -a "$HOME_DIR/.config/xdg-terminals.list" >/dev/null
@@ -162,8 +160,7 @@ configure_nautilus_user
 # ==============================================================================
 section "Config" "screenshare"
 
-echo "xdg-desktop-portal-gnome" >> "$VERIFY_LIST"
-exe pacman -S --noconfirm --needed xdg-desktop-portal-gnome
+install_desktop_pkgs xdg-desktop-portal-gnome
 
 run_hide_desktop_file
 
