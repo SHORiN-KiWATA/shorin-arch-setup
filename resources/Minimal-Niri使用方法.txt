@@ -34,7 +34,7 @@ pacr 卸载软件
 mirror-update 更新镜像源
 sysup 更新系统
 clean 系统清理
-quicksave 快速存档
+quicksave 快速存档（只能在 Btrfs 上使用）
 运行shorin命令可以看到所有可用的便利命令
 
 reboot 重启
@@ -65,7 +65,7 @@ Thunar 的右键菜单里，有几项操作只在用得上的时候显示。这�
 在此处打开 VSCode：安装了 VSCode 时显示
 如果想添加自己的操作，把脚本放进 ~/.config/Thunar/actions/ 并给它执行权限即可，写法可以看插件的说明：https://github.com/SHORiN-KiWATA/thunar-smart-actions
 
-Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 adw-gtk3-dark 主题。如果用 nwg-look 换成其他主题以后侧栏看不清，删除这个文件，再重新打开 Thunar 即可。
+Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 adw-gtk3-dark 主题。如果用 nwg-look 换成其他主题以后侧栏看不清，先运行 thunar -q 退出 Thunar，删除这个文件，再重新打开 Thunar 即可。
 
 【运行Windows软件】
 >https://github.com/SHORiN-KiWATA/proton-wrapper
@@ -85,11 +85,11 @@ Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 ad
 
 【关于系统维护】
 1. 系统更新
-请一定使用sysup命令更新系统，不要直接pacman -Syu。更新时要注意是否有重要新闻，sysup命令会在更新前自动创建quicksave-sysup快照，如果更新后出现问题可以从任意快照启动项进入系统运行quickload命令回档。
+请一定使用sysup命令更新系统，不要直接pacman -Syu。更新时要注意是否有重要新闻，如果根分区是 Btrfs，sysup 命令会在更新前自动创建 quicksave-sysup 快照，更新后出现问题可以从任意快照启动项进入系统，运行 quickload 命令回档。
 
 2. 系统清理
 clean命令可以清理软件包缓存、回收站、截图、录屏、超数量上限的快照、btrfs备份子卷等内容。clean all命令可以更进一步，清理所有软件包缓存和所有快照。home目录下的.cache文件内的文件也都是可以安全删除的缓存，不过一股脑删除可能会少用户登录什么的，可以使用gdu寻找大文件删除。
 
 3. 快速存档
-活用btrfs快照存档，我的quicksave命令可以快速创建描述为quicksave的快照，做不了解的事情记得先快速存档（Mod+F5），我设置了合理的快照数量限制，不用担心快照占用磁盘空间，放心存。
+快速存档只能在 Btrfs 上使用。活用btrfs快照存档，我的quicksave命令可以快速创建描述为quicksave的快照，做不了解的事情记得先快速存档（Mod+F5），我设置了合理的快照数量限制，不用担心快照占用磁盘空间，放心存。
 
