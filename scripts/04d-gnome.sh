@@ -39,15 +39,6 @@ check_dm_conflict
 grant_temp_sudo
 log "Temp sudo file created..."
 
-# 记入 Verify 列表并安装。失败就停止，重新运行 install.sh 时会再执行一遍本模块
-install_pkgs() {
-    echo "$*" >> "$VERIFY_LIST"
-    if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$@"; then
-        error "Package installation failed. Fix the problem above, then run the installer again."
-        exit 1
-    fi
-}
-
 #=================================================
 # Step 1: Install base pkgs
 #=================================================
@@ -55,7 +46,7 @@ section "Step 1" "Install base pkgs"
 log "Installing GNOME and base tools..."
 
 GNOME_BASE_PKGS="gnome-shell gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd"
-install_pkgs $GNOME_BASE_PKGS
+install_desktop_pkgs $GNOME_BASE_PKGS
 
 # Enable Display Manager (GDM)
 if [ "$SKIP_DM" = true ]; then
@@ -70,15 +61,14 @@ else
     success "GDM enabled."
 fi
 
-GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
-install_pkgs $GNOME_FM_PKGS
+GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
+install_desktop_pkgs $GNOME_FM_PKGS
 
 # 快捷键 Super+Shift+S（截图编辑）和 Super+`（任务管理器）调用的程序。
 # 指定 tesseract-data-eng：gradia 默认用英文识别文字，不指定的话会装上按字母排第一的南非语
-GNOME_SHORTCUT_PKGS="gradia tesseract-data-eng mission-center"
-install_pkgs $GNOME_SHORTCUT_PKGS
-
-log "Packages installed successfully."
+GNOME_SHORTCUT_PKGS="tesseract-data-eng gradia mission-center"
+# 没有也不影响使用桌面，装不上只警告。nautilus-open-any-terminal 是右键菜单里的“在此处打开终端”
+install_optional_pkgs $GNOME_SHORTCUT_PKGS nautilus-open-any-terminal
 
 #=================================================
 # Step 2: Set default terminal (修复：加入 D-Bus)
@@ -97,8 +87,10 @@ sudo -u "$TARGET_USER" bash <<EOF
     # terminal 的两个键标着已弃用，但 GNOME Shell 51 的 Alt+F2 按 Ctrl+回车“在终端里运行”仍然读取它们
     gsettings set org.gnome.desktop.default-applications.terminal exec 'ghostty'
     gsettings set org.gnome.desktop.default-applications.terminal exec-arg '-e'
-    gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal custom
-    gsettings set com.github.stunkymonkey.nautilus-open-any-terminal custom-local-command 'ghostty --working-directory=%s'
+    if pacman -T nautilus-open-any-terminal >/dev/null; then
+        gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal custom
+        gsettings set com.github.stunkymonkey.nautilus-open-any-terminal custom-local-command 'ghostty --working-directory=%s'
+    fi
     gsettings set org.gnome.settings-daemon.plugins.xsettings overrides "{'Gtk/IMModule':<'fcitx'>}"
 EOF
 
@@ -217,8 +209,8 @@ EOF
 section "Step 5" "Install Extensions"
 log "Installing Extensions CLI..."
 
-EXT_CLI_PKGS="gnome-extensions-cli ttf-googlesanscode-nerd ttf-maplemono-nf-cn rime-wanxiang-gram-zh-hans"
-install_pkgs $EXT_CLI_PKGS
+EXT_CLI_PKGS="gnome-extensions-cli ttf-maplemono-nf-cn rime-wanxiang-gram-zh-hans"
+install_optional_pkgs $EXT_CLI_PKGS
 
 EXTENSION_LIST=(
     "user-theme@gnome-shell-extensions.gcampax.github.com"
@@ -304,7 +296,7 @@ EOF
 section "Firefox" "Configuring Firefox GNOME Integration"
 
 FF_GNOME_PKGS="gnome-browser-connector"
-install_pkgs $FF_GNOME_PKGS
+install_optional_pkgs $FF_GNOME_PKGS
 
 POL_DIR="/etc/firefox/policies"
 if [ -e "$POL_DIR/policies.json" ]; then
@@ -363,11 +355,14 @@ if command -v flatpak &>/dev/null; then
 fi
 
 log "Installing shell tools..."
-SHELL_TOOLS_PKGS="starship eza fish zoxide yazi jq timg imagemagick shorin-contrib-git bat shorin-proton-wrapper-git litemiyu-bin"
-install_pkgs $SHELL_TOOLS_PKGS
+SHELL_TOOLS_PKGS="starship eza fish zoxide yazi jq imagemagick shorin-contrib-git bat"
+install_desktop_pkgs $SHELL_TOOLS_PKGS
+install_optional_pkgs timg shorin-proton-wrapper-git litemiyu-bin
 
 as_user shorin link
-as_user litemiyu shellhook install --shell fish --replace
+if command -v litemiyu &>/dev/null; then
+    as_user litemiyu shellhook install --shell fish --replace
+fi
 
 
 
