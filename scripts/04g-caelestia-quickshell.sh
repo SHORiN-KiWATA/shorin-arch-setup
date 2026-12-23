@@ -43,7 +43,7 @@ cleanup_sudo() {
         log "Security: Temporary sudo privileges revoked."
     fi
 }
-trap cleanup_sudo EXIT INT TERM
+trap cleanup_sudo EXIT
 
 # ==============================================================================
 #  4. Installation (Caelestia)
