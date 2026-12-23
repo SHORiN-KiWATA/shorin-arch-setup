@@ -20,8 +20,8 @@ if ! command -v fzf &> /dev/null; then
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
 
-INTERRUPTED=false
-trap 'INTERRUPTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
+# Until the installation starts, Ctrl+C skips this whole module.
+trap 'echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping Common Apps...${NC}"; exit 0' INT
 
 # ------------------------------------------------------------------------------
 # 0. Identify Target User & Helper
@@ -157,6 +157,10 @@ info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 # ------------------------------------------------------------------------------
 # 3. Install Applications
 # ------------------------------------------------------------------------------
+
+# From here on, Ctrl+C only skips the current step.
+INTERRUPTED=false
+trap 'INTERRUPTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
 
 # yay and makepkg only use sudo to run pacman, which 02a-user.sh already allows
 # without a password (/etc/sudoers.d/10-shorin-nopasswd).
