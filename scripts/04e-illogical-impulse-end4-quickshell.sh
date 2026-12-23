@@ -240,7 +240,7 @@ if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
     
-    setup_ly hyprland
+    setup_ly
 fi
 
 log "Module 04e (End4) completed."
