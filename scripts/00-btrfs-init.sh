@@ -46,7 +46,7 @@ init_snapper_config() {
     local name="$1"
     local target="$2"
     local snap_dir="${target%/}/.snapshots"
-    local own_subvol=false
+    local own_subvol=false created=false
 
     if snapper list-configs | grep -q "^$name "; then
         log "Config '$name' already exists."
@@ -63,10 +63,14 @@ init_snapper_config() {
     fi
     if [ -d "$snap_dir" ] && ! exe rmdir "$snap_dir"; then
         error "$snap_dir is not empty and no Snapper config uses it. Move it away, then run the installer again."
+    elif exe snapper -c "$name" create-config "$target"; then
+        created=true
+    fi
+    if [ "$created" = false ]; then
+        # 把用户自己的快照子卷挂回去
+        if [ "$own_subvol" = true ]; then exe mkdir -p "$snap_dir" && exe mount "$snap_dir"; fi
         return 1
     fi
-
-    exe snapper -c "$name" create-config "$target" || return 1
     if [ "$own_subvol" = true ]; then
         exe btrfs subvolume delete "$snap_dir" && exe mkdir "$snap_dir" && exe mount "$snap_dir" \
         && exe chmod 750 "$snap_dir" || return 1
