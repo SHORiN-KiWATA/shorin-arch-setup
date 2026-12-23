@@ -149,8 +149,8 @@ else
     warn "Some useful tools could not be installed."
 fi
 
-if lscpu | grep -qi "AMD"; then
-    log "AMD CPU detected. Installing AMD-specific dependencies for btop ..."
+if [ -n "$(lspci -d 1002::03xx)" ]; then
+    log "AMD GPU detected. Installing rocm-smi-lib so btop can show it..."
     exe pacman -S --noconfirm --needed rocm-smi-lib
 fi
 
