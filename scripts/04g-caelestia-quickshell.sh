@@ -88,11 +88,38 @@ keep_old_backup() {
 keep_old_backup "$HOME_DIR/.config.bak" "$HOME_DIR/.config.bak-$BACKUP_TIME"
 keep_old_backup "$HOME_DIR/caelestia-backup.tar.zst" "$HOME_DIR/caelestia-backup-$BACKUP_TIME.tar.zst"
 
+# Caelestia replaces the configs below after all packages are installed. If it stops halfway, a Hyprland desktop
+# from before would be left with a mix of old and new files in ~/.config/hypr. So keep a copy to put back. The
+# backup in ~/.config.bak can't be used for that: it is incomplete if Caelestia stopped while writing it.
+CONFIG_BACKUP="$HOME_DIR/shorin-backup-$BACKUP_TIME/.config"
+RESTORE_CONFIGS=false
+# grant_temp_sudo sets an EXIT trap too, so this one also has to revoke the passwordless sudo.
+cleanup() {
+    trap '' INT
+    rm -f "$SUDO_TEMP_FILE"
+    if [[ "$RESTORE_CONFIGS" == true && -d "$CONFIG_BACKUP" ]]; then
+        log "Restoring your previous configs..."
+        as_user rsync -ac --delete "$CONFIG_BACKUP"/* "$HOME_DIR/.config/"
+    fi
+}
+trap cleanup EXIT
+
+for name in hypr fish foot fastfetch btop micro Thunar starship.toml; do
+    [[ -e "$HOME_DIR/.config/$name" ]] || continue
+    if ! as_user mkdir -p "$CONFIG_BACKUP" || ! as_user cp -a "$HOME_DIR/.config/$name" "$CONFIG_BACKUP/"; then
+        error "Failed to back up ~/.config/$name. Your configs were not changed."
+        exit 1
+    fi
+done
+[[ ! -d "$CONFIG_BACKUP" ]] || log "Your previous configs were saved to $CONFIG_BACKUP"
+
 # --noconfirm takes the default answer everywhere: ~/.config is backed up, only the default
 # components are installed, and a setup from the old install.fish is migrated.
 # The installer writes the GTK theme with dconf, which needs a session bus.
 log "Installing the Caelestia dotfiles..."
+RESTORE_CONFIGS=true
 if exe as_user env -C "$HOME_DIR" dbus-run-session -- caelestia install --noconfirm; then
+    RESTORE_CONFIGS=false
     success "Caelestia installation completed."
 else
     # Don't go on: enabling the display manager and marking this module as completed

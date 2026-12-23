@@ -35,6 +35,78 @@ check_dm_conflict
 
 log "Target user for End4 installation: $TARGET_USER"
 # ==============================================================================
+#  keep the previous desktop working if the installation fails
+# ==============================================================================
+END4_DIR="$HOME_DIR/.cache/dots-hyprland"
+END4_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)"
+PKGS_BEFORE=""
+CONFIGS_REPLACED=false
+
+# 备份 End4 会换掉的配置，内容以刚下载的 dots 目录为准。不用上游的备份：它会漏掉指向目录的软链接，随后又把
+# 链接指向的目录里多余的文件删掉。
+backup_configs() {
+    local names name
+    # ~/.config 里上游会整个替换这些目录，~/.local/share 里只覆盖同名的文件
+    mapfile -t names < <(cd "$END4_DIR/dots" && find .config -mindepth 1 -maxdepth 1 && find .local/share -type f)
+    [[ ${#names[@]} -gt 0 ]] || return 1
+    for name in "${names[@]}"; do
+        [[ -e "$HOME_DIR/$name" ]] || continue
+        if [[ -d "$HOME_DIR/$name" ]]; then
+            as_user rsync -a --mkpath "$HOME_DIR/$name/" "$END4_BACKUP_DIR/$name/" || return 1
+            # 指向目录外面的软链接换成文件的内容，因为上游会写进链接指向的文件。失效的软链接保持原样。
+            as_user rsync -a --copy-unsafe-links "$HOME_DIR/$name/" "$END4_BACKUP_DIR/$name/" 2>/dev/null
+        else
+            as_user rsync -aL --mkpath "$HOME_DIR/$name" "$END4_BACKUP_DIR/$name" || return 1
+        fi
+    done
+}
+
+# 安装没有完成就停下时，把换掉的配置和卸载掉的包恢复原样
+restore_previous_desktop() {
+    local saved name version file names gone files=() lost=()
+    
+    if [[ "$CONFIGS_REPLACED" == true && -d "$END4_BACKUP_DIR" ]]; then
+        log "Restoring your previous configs..."
+        for saved in "$END4_BACKUP_DIR"/.config/*; do
+            name=".config/${saved##*/}"
+            if [[ -d "$saved" ]]; then
+                as_user rsync -ac --delete "$saved/" "$HOME_DIR/$name/"
+            elif [[ -e "$saved" ]]; then
+                # 和上游一样用 cp，目标是软链接时写进它指向的文件
+                as_user cp -p "$saved" "$HOME_DIR/$name"
+            fi
+        done
+        [[ ! -d "$END4_BACKUP_DIR/.local/share" ]] || as_user rsync -ac "$END4_BACKUP_DIR/.local/share/" "$HOME_DIR/.local/share/"
+    fi
+    
+    # 上游一开始就卸载 quickshell-git、hyprland-git 等包，之后才安装自己的。用缓存里的包装回去，不需要网络。
+    wait_for_pacman
+    mapfile -t names < <(awk '{print $1}' <<< "$PKGS_BEFORE")
+    mapfile -t gone < <(pacman -T "${names[@]}")
+    for name in "${gone[@]}"; do
+        version=$(awk -v name="$name" '$1 == name {print $2}' <<< "$PKGS_BEFORE")
+        file=$(find /var/cache/pacman/pkg "$HOME_DIR/.cache/yay" "$HOME_DIR/.cache/paru/clone" -maxdepth 2 \
+            -name "$name-$version-*.pkg.tar.*" ! -name '*.sig' -print -quit 2>/dev/null)
+        if [[ -n "$file" ]]; then files+=("$file"); else lost+=("$name"); fi
+    done
+    if [[ ${#files[@]} -gt 0 ]]; then
+        log "Reinstalling the packages of your previous desktop..."
+        exe pacman -U --noconfirm --ask 4 "${files[@]}" || mapfile -t lost < <(pacman -T "${gone[@]}")
+    fi
+    if [[ ${#lost[@]} -gt 0 ]]; then
+        warn "Could not reinstall: ${lost[*]}. Your previous desktop may need them. To install them, run: yay -S ${lost[*]}"
+    fi
+}
+
+# grant_temp_sudo 也绑了 EXIT，所以这里要一起撤销免密规则。恢复到一半时不能再被 Ctrl+C 打断。
+cleanup() {
+    trap '' INT
+    rm -f "$SUDO_TEMP_FILE"
+    [[ -z "$PKGS_BEFORE" ]] || restore_previous_desktop
+}
+trap cleanup EXIT
+
+# ==============================================================================
 #  install
 # ==============================================================================
 section "Desktop" "illogical-impulse"
@@ -50,6 +122,9 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     chmod +x "$INSTALLER_SCRIPT"
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
+    # 从这里开始会改动系统。安装完成之前退出，都由 cleanup 恢复原来的桌面。
+    PKGS_BEFORE=$(pacman -Q)
+    
     # 其他桌面留下的包可能和 End4 的冲突，而上游用 --noconfirm 安装，遇到冲突就失败，所以先换掉。
     # install_desktop_pkgs 在同一次事务里替换，下载失败时旧包还在。
     for pkg in adw-gtk-theme ttf-material-symbols-variable; do
@@ -61,7 +136,8 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     # quickshell 由上游用 makepkg 编译，没法在同一次事务里换，只能先卸载。上游自己会卸载 quickshell-git。
     if [[ "$(pacman -Qq quickshell 2>/dev/null)" == "quickshell" ]]; then
         log "Removing quickshell, End4 builds its own version..."
-        if ! exe pacman -Rdd --noconfirm quickshell; then
+        # 先确认缓存里有这个包，安装失败时要用它装回去
+        if ! exe pacman -Sw --noconfirm quickshell || ! exe pacman -Rdd --noconfirm quickshell; then
             error "Failed to remove quickshell."
             exit 1
         fi
@@ -75,32 +151,43 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     TARGET_UID=$(id -u "$TARGET_USER")
     exe systemctl start "user@$TARGET_UID.service"
     
-    # -- 后面是传给上游 ./setup install 的参数：
+    END4_ENV=(
+        XDG_RUNTIME_DIR="/run/user/$TARGET_UID"
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus"
+        # Python 虚拟环境已经存在时直接重建，否则 uv 会停下来问，--force 管不到它
+        UV_VENV_CLEAR=1
+    )
+    end4_failed() {
+        error "End4 installation failed. Run the installer again to retry."
+        exit 1
+    }
+    
+    # 上游的安装分两次运行：下载和编译最容易失败，全部装好以后才备份并替换用户的配置。
+    # 第一次由在线脚本下载 dots-hyprland，再运行其中的 ./setup install，-- 后面是传给它的参数：
     #   --force           不逐条询问
     #   --skip-sysupdate  跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
     #   --skip-plasmaintg 不装 plasma-browser-integration；上游询问时默认不装，--force 却会装上
-    # BACKUP_DIR：上游只在这个目录不存在时才备份会被覆盖的配置，默认目录名是固定的，重新运行时就不备份了。
-    # 目录名带上时间，和 force_copy 的备份用同一种名字。
-    # UV_VENV_CLEAR：Python 虚拟环境已经存在时直接重建，否则 uv 会停下来问，--force 管不到它。
-    END4_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)"
-    as_user env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-        BACKUP_DIR="$END4_BACKUP_DIR" UV_VENV_CLEAR=1 \
-        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
-        bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate --skip-plasmaintg"
-    INSTALLER_STATUS=$?
+    #   --skip-allsetups、--skip-allfiles 只装软件包
+    as_user env -C "$HOME_DIR" "${END4_ENV[@]}" "$INSTALLER_SCRIPT" "$END4_DIR" -- \
+        --force --skip-sysupdate --skip-plasmaintg --skip-allsetups --skip-allfiles || end4_failed
     rm -f "$INSTALLER_SCRIPT"
+    # 上游出错时用户可以选「忽略并继续」，所以再确认桌面的核心确实装上了
+    pacman -T hyprland quickshell || end4_failed
     
-    if [ -n "$(find "$END4_BACKUP_DIR" -type f -print -quit 2>/dev/null)" ]; then
+    log "Backing up the configs that End4 replaces..."
+    if ! backup_configs; then
+        error "Failed to back up your configs to $END4_BACKUP_DIR. They were not changed."
+        exit 1
+    fi
+    if [[ -d "$END4_BACKUP_DIR" ]]; then
         log "Your previous files were saved to $END4_BACKUP_DIR"
     fi
     
-    if [ "$INSTALLER_STATUS" -eq 0 ]; then
-        success "Illogical Impulse End4 installed successfully."
-    else
-        # 不能继续：后面会启用登录管理器并把本模块记为完成，用户重启后没有桌面，重新运行也会跳过这里
-        error "End4 installation failed. Run the installer again to retry."
-        exit 1
-    fi
+    CONFIGS_REPLACED=true
+    as_user env -C "$END4_DIR" "${END4_ENV[@]}" ./setup install \
+        --force --skip-allgreeting --skip-alldeps --skip-backup || end4_failed
+    PKGS_BEFORE=""
+    success "Illogical Impulse End4 installed successfully."
 else
     error "Failed to download installer script from $II_URL."
     exit 1
