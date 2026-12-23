@@ -51,25 +51,27 @@ trap 'exit 130' INT TERM
 log "Target user for iNiR installation: $TARGET_USER"
 
 # 下载并执行安装脚本
-INSTALLER_DIR="/tmp/inir_install.sh"
+# `inir update` 从安装时用的这份 git 仓库更新，所以放在用户的家目录里，不能放在重启就清空的 /tmp。
+INIR_REPO_DIR="$HOME_DIR/inir"
 INIR_URL="https://github.com/snowarch/inir.git"
 
-log "Downloading iNiR installer wrapper..."
-if git clone --depth 1 "$INIR_URL" "$INSTALLER_DIR"; then
-    
-    chmod +x "$INSTALLER_DIR/setup"
-    chown "$TARGET_USER" "$INSTALLER_DIR"
-    
-    log "Executing iNiR installer as user ($TARGET_USER)..."
-    log "NOTE: If the installer asks for input, this script might hang."
-    if as_user bash -c "cd ~ && $INSTALLER_DIR/setup install -y"; then
-        log "iNiR installation process completed successfully."
-    else
-        warn "iNiR installer returned an error code. You may need to install it manually."
-        exit 1
-    fi
+log "Downloading iNiR..."
+if [[ -d "$INIR_REPO_DIR/.git" ]]; then
+    exe as_user git -C "$INIR_REPO_DIR" pull --ff-only
 else
-    warn "Failed to download iNiR installer script from $INIR_URL."
+    exe as_user git -C "$HOME_DIR" clone --depth 1 "$INIR_URL" "$INIR_REPO_DIR"
+fi
+if [[ $? -ne 0 ]]; then
+    error "Failed to download iNiR from $INIR_URL to $INIR_REPO_DIR."
+    exit 1
+fi
+
+log "Executing iNiR installer as user ($TARGET_USER)..."
+if as_user bash -c "cd ~ && $INIR_REPO_DIR/setup install -y"; then
+    log "iNiR installation process completed successfully."
+else
+    warn "iNiR installer returned an error code. You may need to install it manually."
+    exit 1
 fi
 
 # ====verify =====
