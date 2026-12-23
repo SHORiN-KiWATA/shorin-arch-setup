@@ -257,4 +257,4 @@ _launch=Meta+B
 _launch=Ctrl+Alt+T\tMeta+T
 
 [services][org.kde.krunner.desktop]
-RunClipboard=Alt+Shift+F2\tMeta+Z
+_launch=Alt+Space\tAlt+F2\tSearch\tMeta+Z
