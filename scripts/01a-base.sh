@@ -186,6 +186,12 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 6/6" "AUR Helpers"
 
+# makepkg reads this after /etc/makepkg.conf and before the configuration of the user, and the last
+# setting counts. So users can still turn debug packages on in ~/.makepkg.conf.
+log "Turning off the extra -debug packages of software built from the AUR..."
+mkdir -p /etc/makepkg.conf.d
+echo 'OPTIONS+=(!debug)' > /etc/makepkg.conf.d/no-debug.conf
+
 log "Installing yay and paru..."
 if exe pacman -S --noconfirm --needed base-devel yay paru; then
     success "Helpers installed."
