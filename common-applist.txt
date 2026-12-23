@@ -5,7 +5,6 @@ mission-center                           # System Monitor (Task Manager style)
 gparted                                  # Disk Management Utility (Disks)
 gnome-font-viewer                        # manage fonts easily
 fcitx5-mozc                              # Japanese Input Method
-rime-wubi                                # wubi input method
 firefox                                  # the best browser on linux
 transmission-gtk                         # BitTorrent Client
 localsend                                # send files to other devices
