@@ -401,6 +401,7 @@ as_user() {
 # 由 NOTAFTER 兜底，一天后规则失效。先调用 detect_target_user。
 # !use_pty：sudo 默认把命令放进单独的伪终端，按 Ctrl+C 时只有这个命令收到，脚本不知道用户要中断。
 # chwd 会用 sudo 运行 paru 或 yay。
+# env_keep：sudo 默认丢掉代理变量，不保留的话 yay 用 sudo 运行的 pacman 不走用户设置的代理。
 # 需要另加规则的脚本，可以在调用之后追加到 "$SUDO_TEMP_FILE"。
 grant_temp_sudo() {
     SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
@@ -408,6 +409,7 @@ grant_temp_sudo() {
     install -m 440 /dev/stdin "$SUDO_TEMP_FILE" <<EOF
 $TARGET_USER ALL=(ALL) NOTAFTER=$(date -u -d '+1 day' +%Y%m%d%H%M%SZ) NOPASSWD: ALL
 Defaults!/usr/bin/pacman,/usr/bin/paru,/usr/bin/yay !use_pty
+Defaults env_keep += "http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY"
 EOF
 }
 
