@@ -51,17 +51,8 @@ if [ -n "$MISSING_PKGS" ] && ! exe pacman -S --noconfirm --needed $MISSING_PKGS;
 fi
 success "KDE Plasma installed."
 
-# NOPASSWD for yay (removed on every exit path; INT is reserved for skipping packages)
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-cleanup_sudo() {
-    if [ -f "$SUDO_TEMP_FILE" ]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
+# NOPASSWD for yay
+grant_temp_sudo
 
 # ------------------------------------------------------------------------------
 # 2. Install Dependencies (FZF Selection + Retry Logic)
@@ -282,12 +273,5 @@ fi
 if command -v litemiyu >/dev/null; then
     as_user litemiyu shellhook install --shell fish --replace
 fi
-
-# ------------------------------------------------------------------------------
-# Cleanup
-# ------------------------------------------------------------------------------
-section "Cleanup" "Restoring State"
-cleanup_sudo
-success "Done."
 
 log "Module 04b completed."
