@@ -545,8 +545,13 @@ done
 VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
-log "Regenerating final GRUB configuration..."
-exe env LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg
+if command -v grub-mkconfig >/dev/null && [ -d /boot/grub ]; then
+    log "Regenerating final GRUB configuration..."
+    if ! exe env LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg; then
+        error "GRUB configuration could not be regenerated. Fix the problem above and run the installer again."
+        exit 1
+    fi
+fi
 
 # --- Completion ---
 clear
