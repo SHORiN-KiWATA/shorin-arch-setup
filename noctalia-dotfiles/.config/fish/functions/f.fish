@@ -22,6 +22,9 @@ function f
     # 库存少于多少张时开始补货
     set -l MIN_TRIGGER_LIMIT 60
     
+    # f --watch 不写秒数时，每隔多少秒换一张图
+    set -l WATCH_DEFAULT_SECONDS 5
+
     # used 目录最大存放数量
     # 超过此数量将按照时间顺序删除最旧的文件
     set -l MAX_USED_LIMIT 50
@@ -38,17 +41,30 @@ function f
     set -l MSG_WAIT "库存不够啦！正在去搬运新的图片，请稍等哦..."
     set -l MSG_NET_ERR "网络好像不太通畅，无法下载新图片 QAQ"
     set -l MSG_FAIL "图片获取失败了，这次只能先显示默认的 Logo 啦 QAQ"
+    set -l MSG_BAD_SECONDS "秒数要写大于 0 的整数，例如 f --watch 10"
 
     if test "$IS_ZH" = false
         set MSG_WAIT "Out of stock! Fetching new images, please wait..."
         set MSG_NET_ERR "Network seems unstable, cannot download new images QAQ"
         set MSG_FAIL "Failed to get image, falling back to default Logo QAQ"
+        set MSG_BAD_SECONDS "The number of seconds must be a whole number greater than 0, for example f --watch 10"
     end
     
     # --- 1. 参数解析与模式设置 ---
     
     set -l ARGS_FOR_FASTFETCH
+    set -l WATCH_SECONDS
+    set -l EXPECT_SECONDS false
     for arg in $argv
+        # --watch 后面不是选项时就是秒数。写法和 fastfetch 一致：不分大小写，负数也算秒数
+        if test "$EXPECT_SECONDS" = true
+            set EXPECT_SECONDS false
+            if not string match -qr '^-[^0-9]' -- "$arg"
+                set WATCH_SECONDS "$arg"
+                continue
+            end
+        end
+
         # 拦截帮助指令
         if test "$arg" = "-h"; or test "$arg" = "--help"
             if test "$IS_ZH" = true
@@ -57,8 +73,10 @@ function f
                 echo "========================================================"
                 echo ""
                 echo "用法模式："
-                echo "  f       : 标准模式。随机生成一张美少女图片同时显示系统信息。"
-                echo "  fwatch  : 持续运行模式。适合挂在副屏当作动态看板娘。"
+                echo "  f               : 标准模式。随机生成一张美少女图片同时显示系统信息。"
+                echo "  f --watch 秒数  : 持续模式。每隔指定的秒数换一张图，按 Ctrl+C 停止。"
+                echo "                    不写秒数时是 $WATCH_DEFAULT_SECONDS 秒。适合挂在副屏当作动态看板娘。"
+                echo "  fwatch          : 和 f --watch 一样。"
                 echo ""
                 echo "进阶技巧："
                 echo "  你可以直接在命令后追加原生 fastfetch 的参数。"
@@ -70,8 +88,12 @@ function f
                 echo "========================================================"
                 echo ""
                 echo "Usage Modes:"
-                echo "  f       : Standard mode. Spawns a random safe for work anime girl for your terminal."
-                echo "  fwatch  : Continuous mode. Use with the watch command, perfect for a secondary monitor mascot."
+                echo "  f                  : Standard mode. Spawns a random safe for work anime girl"
+                echo "                       for your terminal."
+                echo "  f --watch SECONDS  : Continuous mode. Shows a new image every SECONDS seconds"
+                echo "                       until you press Ctrl+C. The default is $WATCH_DEFAULT_SECONDS seconds."
+                echo "                       Perfect for a secondary monitor mascot."
+                echo "  fwatch             : Same as f --watch."
                 echo ""
                 echo "Advanced Tips:"
                 echo "  You can append native fastfetch arguments directly after the command."
@@ -79,11 +101,64 @@ function f
                 echo "========================================================"
             end
             return 0
+        # 持续模式由 f 自己处理：交给 fastfetch 的话，图片一直是同一张
+        else if string match -qir '^(-w|--watch)$' -- "$arg"
+            set WATCH_SECONDS $WATCH_DEFAULT_SECONDS
+            set EXPECT_SECONDS true
+        else if string match -qir '^(-w|--watch)=' -- "$arg"
+            set WATCH_SECONDS (string replace -r '^[^=]*=' '' -- "$arg")
         else
             set -a ARGS_FOR_FASTFETCH $arg
         end
     end
-    
+
+    if set -q WATCH_SECONDS[1]
+        if not string match -qr '^0*[1-9][0-9]*$' -- "$WATCH_SECONDS"
+            echo "$MSG_BAD_SECONDS" >&2
+            return 1
+        end
+
+        # 每一轮重新运行一次 f，重新挑图、补货和清理
+        set -lx F_WATCHING true
+        while true
+            f $ARGS_FOR_FASTFETCH
+            sleep $WATCH_SECONDS
+        end
+    end
+
+    # fastfetch 初始化显卡库时收到 Ctrl+C 会卡死，再按也没用。所以外面包一层 sh：
+    # 按下 Ctrl+C 后 1 秒还没结束，就强制结束它，再把光标和自动换行恢复。
+    # 不用 timeout：fastfetch 会把 timeout 当成 Shell 显示出来。
+    # sh 放到后台的程序会忽略 Ctrl+C，标准输入也会变成 /dev/null，所以用 env 和 3 号描述符改回来。
+    # 持续模式（开头是 watch）再多做两件事：
+    # 1. 用终端的同步更新（2026）包住清屏和显示，画完才换画面，中间不会空着。不支持的终端会忽略它。
+    # 2. 按 Ctrl+C 后 sh 自己以 SIGINT 结束，fish 才知道要停下循环。
+    set -l MODE once
+    set -q F_WATCHING; and set MODE watch
+    set -l FASTFETCH sh -c '
+        stop() {
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+                kill -0 $! 2>/dev/null || break
+                sleep 0.1
+            done
+            kill -KILL $! 2>/dev/null && printf "\033[?25h\033[?7h\033[m\n"
+            [ $MODE = watch ] || exit 0
+            printf "\033[?2026l"
+            trap - INT
+            kill -INT $$
+        }
+        MODE=$1
+        shift
+        trap stop INT
+        [ $MODE = watch ] && printf "\033[?2026h" && clear
+        exec 3<&0
+        env --default-signal=INT,QUIT fastfetch "$@" <&3 3<&- &
+        wait $!
+        STATUS=$?
+        [ $MODE = watch ] && printf "\033[?2026l"
+        exit $STATUS
+    ' sh $MODE
+
     # --- 2. 目录配置 ---
     
     # 根据模式区分缓存目录和锁文件
@@ -230,7 +305,7 @@ function f
     # 运行 Fastfetch
     if test -n "$SELECTED_IMG"; and test -f "$SELECTED_IMG"
         # 显示图片
-        fastfetch --logo "$SELECTED_IMG" --logo-preserve-aspect-ratio true $ARGS_FOR_FASTFETCH
+        $FASTFETCH --logo "$SELECTED_IMG" --logo-preserve-aspect-ratio true $ARGS_FOR_FASTFETCH
         
         # === 逻辑: 移动到 used 目录 ===
         mv "$SELECTED_IMG" "$USED_DIR/"
@@ -261,9 +336,13 @@ function f
             # 仅删除缩略图缓存，保留原图
             rm -rf "$HOME/.cache/fastfetch/images"
         end
+    else if set -q F_WATCHING
+        # 持续模式会先清屏，提示语放在后面才看得到
+        $FASTFETCH $ARGS_FOR_FASTFETCH
+        echo "$MSG_FAIL"
     else
         # 失败提示语
         echo "$MSG_FAIL"
-        fastfetch $ARGS_FOR_FASTFETCH
+        $FASTFETCH $ARGS_FOR_FASTFETCH
     end
 end
