@@ -48,10 +48,10 @@ Mod+Alt+W打开壁纸切换器，切换一次壁纸，此时会自动生成所�
 有两个，一个是nautilus（图标是蓝色柜子的那个）一个是thunar，主要用thunar。装两个是因为Niri的录屏依赖xdg-desktop-portal-gnome，而这个portal会依赖nautilus，装都装了，我就把nautius的功能都补全了，也不占什么硬盘资源。
 
 【显示器设置】
-需要编辑~/.config/niri/blur.kdl。
+需要编辑~/.config/niri/outputs.kdl。
 
 【窗口背景模糊（blur）】
-blur相关的设置在~/.config/niri/windowrule.kdl，有需要可以自行调整。
+blur相关的设置在~/.config/niri/blur.kdl，有需要可以自行调整。
 
 【输入法】
 super+空格切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
