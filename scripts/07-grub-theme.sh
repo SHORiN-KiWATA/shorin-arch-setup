@@ -24,41 +24,33 @@ section "Phase 7" "GRUB Customization & Theming"
 
 # --- Helper Functions ---
 
-set_grub_value() {
-    local key="$1"
-    local value="$2"
-    local conf_file="/etc/default/grub"
-    local escaped_value
-    escaped_value=$(printf '%s\n' "$value" | sed 's,[\/&],\\&,g')
-    
-    if grep -q -E "^#\s*$key=" "$conf_file"; then
-        exe sed -i -E "s,^#\s*$key=.*,$key=\"$escaped_value\"," "$conf_file"
-        elif grep -q -E "^$key=" "$conf_file"; then
-        exe sed -i -E "s,^$key=.*,$key=\"$escaped_value\"," "$conf_file"
-    else
-        log "Appending new key: $key"
-        echo "$key=\"$escaped_value\"" >> "$conf_file"
-    fi
-}
-
+# 用法: manage_kernel_param add|remove <参数>
+# 逐个参数比较，等号前面相同就算同一个参数，add 会换掉旧的值。
+# modprobe.blacklist 可以写多次，效果累加，所以只去掉完全相同的，不动用户自己加的。
 manage_kernel_param() {
     local action="$1"
     local param="$2"
     local conf_file="/etc/default/grub"
-    local line
+    local words=() kept=() word line
     
-    line=$(grep "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file" || true)
+    # 这个文件是 shell 语法，和 grub-mkconfig 一样直接加载，单引号、双引号都能读对
+    read -ra words <<<"$(. "$conf_file" >/dev/null; echo "${GRUB_CMDLINE_LINUX_DEFAULT:-}")"
     
-    local params
-    params=$(echo "$line" | sed -e 's/GRUB_CMDLINE_LINUX_DEFAULT=//' -e 's/"//g')
-    local param_key
-    if [[ "$param" == *"="* ]]; then param_key="${param%%=*}"; else param_key="$param"; fi
-    params=$(echo "$params" | sed -E "s/\b${param_key}(=[^ ]*)?\b//g")
+    for word in "${words[@]}"; do
+        if [ "$word" = "$param" ]; then continue; fi
+        if [ "${word%%=*}" = "${param%%=*}" ] && [ "${param%%=*}" != "modprobe.blacklist" ]; then continue; fi
+        kept+=("$word")
+    done
+    if [ "$action" == "add" ]; then kept+=("$param"); fi
     
-    if [ "$action" == "add" ]; then params="$params $param"; fi
-    
-    params=$(echo "$params" | tr -s ' ' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-    exe sed -i "s,^GRUB_CMDLINE_LINUX_DEFAULT=.*,GRUB_CMDLINE_LINUX_DEFAULT=\"$params\"," "$conf_file"
+    line="GRUB_CMDLINE_LINUX_DEFAULT=\"$(sed 's/[\\"$`]/\\&/g' <<<"${kept[*]}")\""
+    if grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file"; then
+        local content
+        content=$(LINE="$line" awk '/^GRUB_CMDLINE_LINUX_DEFAULT=/ {print ENVIRON["LINE"]; next} {print}' "$conf_file")
+        printf '%s\n' "$content" > "$conf_file"
+    else
+        echo "$line" >> "$conf_file"
+    fi
 }
 
 cleanup_minegrub() {
@@ -104,6 +96,7 @@ if [ "${CPU_VENDOR:-}" == "GenuineIntel" ]; then
     manage_kernel_param "add" "modprobe.blacklist=sp5100_tco"
 fi
 
+info_kv "Kernel args" "$(grep "^GRUB_CMDLINE_LINUX_DEFAULT=" /etc/default/grub | cut -d= -f2-)"
 success "Kernel parameters updated."
 
 # ------------------------------------------------------------------------------
