@@ -4,7 +4,7 @@
 # 脚本功能说明 (Bootstrap Script for Shorin Arch Setup)
 # 1. 环境防御：严格检测操作系统(仅限Linux)与系统架构(仅限x86_64)。
 # 2. 权限自适应：智能识别 root/普通用户，防止 Live CD 环境下缺少 sudo 导致崩溃。
-# 3. 依赖准备：静默准备 curl/tar/git/pv。其中 pv 仅作临时数据流监控。
+# 3. 依赖准备：静默准备 curl/tar/pv。其中 pv 仅作临时数据流监控。
 # 4. 流式处理：通过 curl 拉取源码，pv 提供带有预估总量的真实进度条与网速监控。
 # 5. 临时依赖清理：解压完成后，静默卸载临时依赖 pv (若它是被本脚本安装的)。
 # 6. 一键引导：无缝切换目录并接管标准输入，提权执行核心安装脚本。
@@ -69,7 +69,7 @@ TARGET_BRANCH="${BRANCH:-main}"
 TARGET_DIR="/tmp/shorin-arch-setup"
 
 # 预估源码压缩包体积，用于 pv 显示下载进度。
-EXPECTED_SIZE="80M"
+EXPECTED_SIZE="53M"
 
 # --- [执行流程] ---
 
@@ -77,7 +77,7 @@ EXPECTED_SIZE="80M"
 MISSING_PKGS=()
 INSTALLED_PV_FLAG=0
 
-for cmd in curl tar git pv; do
+for cmd in curl tar pv; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
         MISSING_PKGS+=("$cmd")
         if [ "$cmd" = "pv" ]; then
@@ -87,7 +87,10 @@ for cmd in curl tar git pv; do
 done
 
 if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
-    run_as_root pacman -S --noconfirm --needed "${MISSING_PKGS[@]}" >/dev/null 2>&1
+    if ! run_as_root pacman -S --noconfirm --needed "${MISSING_PKGS[@]}" >/dev/null; then
+        printf "%bError: Failed to install: %s. Run 'pacman -Syu' and start the installer again.%b\n" "$RED" "${MISSING_PKGS[*]}" "$NC"
+        exit 1
+    fi
 fi
 
 is_china_environment() {
