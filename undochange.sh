@@ -169,7 +169,7 @@ if [ "$3" = true ]; then
     chroot /mnt bash -o pipefail -c 'cd / && ls usr/lib/modules/*/vmlinuz | /usr/share/libalpm/scripts/mkinitcpio install' || failed=1
 fi
 if [ -f /mnt/boot/grub/grub.cfg ]; then
-    # In English, because the default GRUB font has no Chinese characters
+    # In English, like the menu that install.sh creates
     chroot /mnt env LANGUAGE=en_US.UTF-8 LC_ALL=C.UTF-8 LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg || failed=1
 fi
 exit $failed

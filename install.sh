@@ -492,8 +492,8 @@ rm -f "$VERIFY_LIST"
 
 if command -v grub-mkconfig >/dev/null && [ -d /boot/grub ]; then
     log "Regenerating final GRUB configuration..."
-    # The menu must be in English, because the default GRUB font has no Chinese characters. The titles
-    # follow LANGUAGE and LC_ALL, the messages of GRUB itself follow LANG.
+    # Always in English, so that the menu is the same from a TTY, from a desktop and after a rollback.
+    # The titles follow LANGUAGE and LC_ALL, the messages of GRUB itself follow LANG.
     if ! exe env LANGUAGE=en_US.UTF-8 LC_ALL=C.UTF-8 LANG=en_US.UTF-8 grub-mkconfig -o /boot/grub/grub.cfg; then
         error "GRUB configuration could not be regenerated. Fix the problem above first."
         log "$RESUME_HINT"
