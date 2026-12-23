@@ -49,6 +49,15 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     chmod +x "$INSTALLER_SCRIPT"
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
+    # 改名之前的 AUR 包与 dux-shell 冲突，duxinstall 不会替换它们，每次都装不完，所以先在一次事务里换掉
+    if pacman -Q dms-shell-git &>/dev/null || pacman -Q dms-shell-bin &>/dev/null; then
+        log "Replacing the old DMS package with dux-shell..."
+        if ! exe pacman -S --noconfirm --ask 4 dux-shell; then
+            error "Failed to replace the old DMS package. The reason is in the pacman message above."
+            exit 1
+        fi
+    fi
+
     # 放在下载成功之后，这样下载失败时，用户原来的桌面不受影响
     disable_panel_services
 
