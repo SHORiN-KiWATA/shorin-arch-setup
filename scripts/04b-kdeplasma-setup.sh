@@ -46,7 +46,9 @@ KDE_PKGS+=" fish starship zoxide eza bat"
 
 # 注入 Verify 列表
 echo "$KDE_PKGS" >> "$VERIFY_LIST"
-if ! exe pacman -S --noconfirm --needed $KDE_PKGS; then
+# 已经由其他版本（例如 -git 版）满足的不再装，两者会冲突
+MISSING_PKGS=$(pacman -T $KDE_PKGS)
+if [ -n "$MISSING_PKGS" ] && ! exe pacman -S --noconfirm --needed $MISSING_PKGS; then
     error "Failed to install KDE Plasma. Check your network and run the installer again."
     exit 1
 fi
@@ -153,17 +155,19 @@ if [ -f "$LIST_FILE" ]; then
     # ---------------------------------------------------------
     # 2.4 Install Applications
     # ---------------------------------------------------------
+    mapfile -t MISSING_APPS < <(pacman -T "${SELECTED_APPS[@]}")
+
     # yay handles repo and AUR packages alike, so everything goes into one batch.
-    if [ ${#SELECTED_APPS[@]} -gt 0 ]; then
-        log "Batch installing selected packages..."
-        exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${SELECTED_APPS[@]}"
+    if [ ${#MISSING_APPS[@]} -gt 0 ]; then
+        log "Batch installing ${#MISSING_APPS[@]} packages..."
+        exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${MISSING_APPS[@]}"
 
         log "Verifying batch installation..."
         FAILED_APPS=()
-        for pkg in "${SELECTED_APPS[@]}"; do
+        for pkg in "${MISSING_APPS[@]}"; do
             SKIP_REQUESTED=false
             for (( i=1; i<=3; i++ )); do
-                pacman -Q "$pkg" &>/dev/null && break
+                pacman -T "$pkg" >/dev/null && break
 
                 log "'$pkg' is not installed. Installing it individually ($i/3), press Ctrl+C to skip it..."
                 exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
@@ -172,7 +176,7 @@ if [ -f "$LIST_FILE" ]; then
                 [ "$SKIP_REQUESTED" = true ] && break
             done
 
-            pacman -Q "$pkg" &>/dev/null || FAILED_APPS+=("$pkg")
+            pacman -T "$pkg" >/dev/null || FAILED_APPS+=("$pkg")
         done
 
         # 可选的软件装不上不影响桌面，只警告。也不写进 Verify 列表，否则 05-verify 会停止安装
@@ -181,6 +185,8 @@ if [ -f "$LIST_FILE" ]; then
         else
             success "All selected packages are installed."
         fi
+    elif [ ${#SELECTED_APPS[@]} -gt 0 ]; then
+        log "All selected packages are already installed."
     fi
 
 else
