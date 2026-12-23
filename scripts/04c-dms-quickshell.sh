@@ -99,7 +99,6 @@ fi
 if ! grep -E -q "^[[:space:]]*spawn-at-startup.*dms.*run" "$DMS_NIRI_CONFIG_FILE"; then
     log "Enabling DMS autostart in niri config.kdl..."
     echo 'spawn-at-startup "dms" "run"' >> "$DMS_NIRI_CONFIG_FILE"
-    echo 'spawn-at-startup "xhost" "+si:localuser:root"' >> "$DMS_NIRI_CONFIG_FILE"
 else
     log "DMS autostart already exists in niri config.kdl, skipping."
 fi
