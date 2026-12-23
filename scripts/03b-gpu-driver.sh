@@ -28,10 +28,12 @@ grant_temp_sudo
 # ==============================================================================
 # 1. 安装你的专属硬件检测工具
 # ==============================================================================
-# 已经装了也要运行：旧版 chwd 不认识 --build-user。已经是最新版时，--needed 会跳过
-log "Installing or updating chwd-arch-git from the AUR..."
-if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git; then
-    warn "chwd could not be installed or updated, so the hardware drivers were not installed this time. To install them later, run: sudo pacman -Syu && yay -S chwd-arch-git && sudo chwd -a"
+# 已经装了也要运行：旧版 chwd 不认识 --build-user。已经是最新版时，--needed 会跳过。
+# 不看 yay 的返回值，只看 chwd 能不能用：已经是新版时，连不上 AUR 也返回非 0；源里还是旧版时却返回 0。
+log "Installing or updating chwd-arch-git..."
+exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None chwd-arch-git
+if ! chwd --help 2>/dev/null | grep -q -- --build-user; then
+    warn "chwd is missing or too old, so the hardware drivers were not installed this time. To install them later, run: sudo pacman -Syu && yay -S chwd-arch-git && sudo chwd -a"
     exit 0
 fi
 
