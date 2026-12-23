@@ -3,9 +3,11 @@
 # ==============================================================================
 # undochange.sh - Emergency System Rollback Tool (Btrfs Assistant Edition)
 # ==============================================================================
-# Usage: sudo ./undochange.sh
-# Description: Reverts system to "Before Shorin Setup" using btrfs-assistant
-#              This performs a Subvolume Rollback, not just a file diff undo.
+# Usage: shorin-undochange      -> "Before Shorin Setup"
+#        shorin-de-undochange   -> "Before Desktop Environments"
+# Description: 00-btrfs-init.sh installs this file under both names; the name
+#              decides the target. Reverts with btrfs-assistant, which performs
+#              a Subvolume Rollback, not just a file diff undo.
 # ==============================================================================
 
 RED='\033[0;31m'
@@ -13,11 +15,14 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-TARGET_DESC="Before Shorin Setup"
+case "$(basename "$0")" in
+    shorin-de-undochange) TARGET_DESC="Before Desktop Environments" ;;
+    *)                    TARGET_DESC="Before Shorin Setup" ;;
+esac
 
 # 1. Check Root
 if [ "$EUID" -ne 0 ]; then
-    echo -e "${RED}Error: Please run as root (sudo ./undochange.sh)${NC}"
+    echo -e "${RED}Error: Please run as root (sudo $(basename "$0"))${NC}"
     exit 1
 fi
 
@@ -87,17 +92,22 @@ fi
 
 # 4. Rollback Home (Optional)
 # Only attempt if 'home' config exists
+HOME_FAILED=false
 if snapper list-configs | grep -q "^home "; then
     echo -e "${YELLOW}>>> Restoring Home Filesystem...${NC}"
     # Arch layout usually maps config 'home' to subvolume '@home'
-    perform_rollback "@home" "home"
+    perform_rollback "@home" "home" || HOME_FAILED=true
 else
     echo -e "No 'home' snapper config found, skipping home restore."
 fi
 
-
 # 5. Reboot
-echo -e "${GREEN}System rollback successful.${NC}"
-echo -e "${YELLOW}Rebooting in 3 seconds...${NC}"
-sleep 3
+if [ "$HOME_FAILED" = true ]; then
+    echo -e "${RED}The system was rolled back, but /home was not. It keeps its current files.${NC}"
+    read -r -p "Press Enter to reboot..."
+else
+    echo -e "${GREEN}System rollback successful.${NC}"
+    echo -e "${YELLOW}Rebooting in 3 seconds...${NC}"
+    sleep 3
+fi
 reboot

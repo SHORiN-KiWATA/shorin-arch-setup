@@ -162,12 +162,9 @@ fi
 # ------------------------------------------------------------------------------
 # 4. Deploy Rollback Scripts
 # ------------------------------------------------------------------------------
-BIN_DIR="/usr/local/bin"
-UNDO_SRC="$PARENT_DIR/undochange.sh"
-DE_UNDO_SRC="$SCRIPT_DIR/de-undochange.sh"
-
-exe mkdir -p "$BIN_DIR"
-if [ -f "$UNDO_SRC" ]; then exe cp -f "$UNDO_SRC" "$BIN_DIR/shorin-undochange" && exe chmod +x "$BIN_DIR/shorin-undochange"; fi
-if [ -f "$DE_UNDO_SRC" ]; then exe cp -f "$DE_UNDO_SRC" "$BIN_DIR/shorin-de-undochange" && exe chmod +x "$BIN_DIR/shorin-de-undochange"; fi
+# 同一个脚本装成两个命令，它按自己的文件名决定回到哪个快照
+for name in shorin-undochange shorin-de-undochange; do
+    exe install -Dm755 "$PARENT_DIR/undochange.sh" "/usr/local/bin/$name"
+done
 
 log "Module 00 completed. Pure base system secured."
