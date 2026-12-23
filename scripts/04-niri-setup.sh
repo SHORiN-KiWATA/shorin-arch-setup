@@ -40,6 +40,19 @@ CORE_PKG="shorin-niri-git"
 
 echo "$CORE_PKG" >> "$VERIFY_LIST"
 
+# 主包依赖的 niri-shorin-fork-git 和官方 niri 冲突，--noconfirm 不会替换，所以先换掉。
+# 不先卸载：下载失败时系统里就没有 niri 了。
+# 从软件源装时，由 --ask 4 让 pacman 同意替换；从 AUR 装时，paru 还要 --useask 才肯继续。
+NIRI_PKG="niri-shorin-fork-git"
+INSTALLED_NIRI=$(pacman -Qq niri 2>/dev/null || true)
+
+if [[ -n "$INSTALLED_NIRI" && "$INSTALLED_NIRI" != "$NIRI_PKG" ]]; then
+    log "Replacing $INSTALLED_NIRI with $NIRI_PKG..."
+    if ! as_user "$AUR_HELPER" -S --noconfirm --needed --useask --ask 4 "$NIRI_PKG"; then
+        critical_failure_handler "Failed to replace $INSTALLED_NIRI with $NIRI_PKG."
+    fi
+fi
+
 # 1. 委托 AUR 助手安装大包
 log "Installing $CORE_PKG and all its dependencies via AUR..."
 if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$CORE_PKG"; then
