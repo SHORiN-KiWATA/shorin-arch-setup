@@ -85,6 +85,11 @@ fi
 GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
 install_pkgs $GNOME_FM_PKGS
 
+# 快捷键 Super+Shift+S（截图编辑）和 Super+`（任务管理器）调用的程序。
+# 指定 tesseract-data-eng：gradia 默认用英文识别文字，不指定的话会装上按字母排第一的南非语
+GNOME_SHORTCUT_PKGS="gradia tesseract-data-eng mission-center"
+install_pkgs $GNOME_SHORTCUT_PKGS
+
 log "Packages installed successfully."
 
 #=================================================
