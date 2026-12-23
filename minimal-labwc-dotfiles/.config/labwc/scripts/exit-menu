@@ -10,7 +10,7 @@ case "$CHOICE" in
         labwc --exit
         ;;
     "休眠 (Suspend)")
-        systemctl suspend
+        ~/.config/labwc/scripts/lock-suspend
         ;;
     "重启 (Reboot)")
         systemctl reboot

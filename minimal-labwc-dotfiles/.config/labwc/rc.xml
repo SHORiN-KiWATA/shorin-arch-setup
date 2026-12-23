@@ -242,7 +242,7 @@
       <action name="Execute" command="hyprlock -c ~/.config/labwc/hyprlock.conf" />
     </keybind>
     <keybind key="W-A-p">
-      <action name="Execute" command="systemctl suspend" />
+      <action name="Execute" command="~/.config/labwc/scripts/lock-suspend" />
     </keybind>
     <keybind key="W-A-o">
       <action name="Execute" command="foot opencode" />
