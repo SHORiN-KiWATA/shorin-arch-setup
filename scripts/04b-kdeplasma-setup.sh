@@ -11,7 +11,6 @@ source "$SCRIPT_DIR/00-utils.sh"
 check_root
 
 # 初始化 Verify 列表
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 # Ensure FZF is installed
@@ -31,28 +30,21 @@ info_kv "Target" "$TARGET_USER"
 # 调用 Utils 函数进行冲突检测 (会自动设置 $SKIP_DM 变量)
 check_dm_conflict
 
+# NOPASSWD for yay
+grant_temp_sudo
+
 # ------------------------------------------------------------------------------
 # 1. Install KDE Plasma Base
 # ------------------------------------------------------------------------------
 section "Step 1/4" "Plasma Core"
 
 log "Installing KDE Plasma Meta & Apps..."
-KDE_PKGS="plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager"
+KDE_PKGS=(plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager)
 # Konsole 默认运行 fish，config.fish 每次启动都用到后面四个，缺了 ls、cat 就不能用
-KDE_PKGS+=" fish starship zoxide eza bat"
+KDE_PKGS+=(fish starship zoxide eza bat)
 
-# 注入 Verify 列表
-echo "$KDE_PKGS" >> "$VERIFY_LIST"
-# 已经由其他版本（例如 -git 版）满足的不再装，两者会冲突
-MISSING_PKGS=$(pacman -T $KDE_PKGS)
-if [ -n "$MISSING_PKGS" ] && ! exe pacman -S --noconfirm --needed $MISSING_PKGS; then
-    error "Failed to install KDE Plasma. Check your network and run the installer again."
-    exit 1
-fi
+install_desktop_pkgs "${KDE_PKGS[@]}"
 success "KDE Plasma installed."
-
-# NOPASSWD for yay
-grant_temp_sudo
 
 # ------------------------------------------------------------------------------
 # 2. Install Dependencies (FZF Selection + Retry Logic)
