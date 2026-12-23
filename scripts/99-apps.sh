@@ -266,14 +266,15 @@ if pacman -Qi virt-manager &>/dev/null && ! systemd-detect-virt -q; then
   #    装好 qemu 之后，virt-manager 第一次打开会自己连接 qemu:///system
   # 2. 添加用户组 (需要重新登录生效)
   # 3. 开启服务
-  # 4. 默认 NAT 网络开机自动启动
+  # 4. 默认 NAT 网络开机自动启动。用户自己删掉了这个网络时不管它
   log "Setting up QEMU/KVM, libvirtd and the default network..."
   if exe pacman -S --noconfirm --needed qemu-full virt-manager swtpm dnsmasq virt-viewer \
     && exe usermod -a -G libvirt "$TARGET_USER" \
     && exe systemctl enable --now libvirtd \
-    && exe virsh net-autostart default; then
+    && NETWORKS=$(virsh net-list --all --name) \
+    && { ! grep -qx default <<< "$NETWORKS" || exe virsh net-autostart default; }; then
     # 刚升级过内核时加载不了网桥模块，要等重启
-    if ! virsh net-list --name | grep -qx default; then
+    if grep -qx default <<< "$NETWORKS" && ! virsh net-list --name | grep -qx default; then
       exe virsh net-start default || warn "The default network will start after reboot."
     fi
     success "Virtualization (KVM) configured."
