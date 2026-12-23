@@ -25,22 +25,10 @@ info_kv "Target" "$TARGET_USER"
 
 # --- Temporary Sudo Privileges ---
 log "Granting temporary sudo privileges..."
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
+grant_temp_sudo
 # 上游用 yay --sudoloop，它会反复运行 sudo -v。sudo -v 默认要求用户的所有 sudo 规则都免密，
 # 而 wheel 组的规则需要密码，所以这里放宽成有一条免密规则即可，否则安装会停在密码提示上。
-cat > "$SUDO_TEMP_FILE" <<EOT
-$TARGET_USER ALL=(ALL) NOPASSWD: ALL
-Defaults:$TARGET_USER verifypw=any
-EOT
-chmod 440 "$SUDO_TEMP_FILE"
-
-cleanup_sudo() {
-    if [[ -f "$SUDO_TEMP_FILE" ]]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT
+echo "Defaults:$TARGET_USER verifypw=any" >> "$SUDO_TEMP_FILE"
 
 # DM Check
 check_dm_conflict
