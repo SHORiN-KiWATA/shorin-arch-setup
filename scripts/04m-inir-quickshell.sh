@@ -102,8 +102,9 @@ TARGET_UID=$(id -u "$TARGET_USER")
 exe systemctl start "user@$TARGET_UID.service"
 
 log "Executing iNiR installer as user ($TARGET_USER)..."
+# --skip-sysupdate：不再运行 pacman -Syu，install.sh 开头已经更新过系统。更新内核时按 Ctrl+C，/boot 里会没有内核，重启后进不了系统。
 if as_user env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
-    bash -c "cd ~ && $INIR_REPO_DIR/setup install -y"; then
+    bash -c "cd ~ && $INIR_REPO_DIR/setup install -y --skip-sysupdate"; then
     log "iNiR installation process completed successfully."
 else
     warn "iNiR installer returned an error code. You may need to install it manually."
