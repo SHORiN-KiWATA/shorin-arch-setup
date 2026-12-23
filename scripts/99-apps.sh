@@ -154,55 +154,22 @@ info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 
 grant_temp_sudo
 
-# --- A. Install Repo/AUR Apps (BATCH + RETRY) ---
+# --- A. Install Repo/AUR Apps ---
 if [ ${#APPS[@]} -gt 0 ]; then
     section "Step 1/2" "Repository & AUR Packages"
 
-    APP_QUEUE=()
-    while IFS= read -r pkg; do
-        if pacman -Qi "$pkg" &>/dev/null; then
-            log "Skipping '$pkg' (Already installed)."
-        else
-            APP_QUEUE+=("$pkg")
-        fi
-    done < <(printf '%s\n' "${APPS[@]}" | sort -u)
+    # lazyvim and neovim both ask for neovim
+    mapfile -t APPS < <(printf '%s\n' "${APPS[@]}" | sort -u)
 
-    if [ ${#APP_QUEUE[@]} -gt 0 ]; then
-        info_kv "Installing" "${#APP_QUEUE[@]} packages via Pacman/Yay"
-
-        if ! exe as_user yay -Syu --noconfirm --needed --answerdiff=None --answerclean=None "${APP_QUEUE[@]}"; then
-            warn "Batch installation reported errors."
-        fi
-
-        # yay's exit code is not enough: it skips targets that do not exist and still
-        # returns 0, and one failed AUR package makes it fail although the rest got
-        # installed. Check every package instead.
-        MISSING=()
-        for pkg in "${APP_QUEUE[@]}"; do
-            pacman -Qi "$pkg" &>/dev/null || MISSING+=("$pkg")
-        done
-
-        # Retry one by one. Finish the system upgrade first: installing new packages on
-        # a system that is not upgraded is a partial upgrade.
-        if [ ${#MISSING[@]} -gt 0 ]; then
-            if exe pacman -Su --noconfirm; then
-                for pkg in "${MISSING[@]}"; do
-                    warn "'$pkg' is not installed. Retrying..."
-                    exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
-                done
-            else
-                warn "The system upgrade failed. Not retrying the missing packages."
-            fi
-        fi
-
-        for pkg in "${MISSING[@]}"; do
-            pacman -Qi "$pkg" &>/dev/null && continue
-            error "Failed to install: $pkg"
-            FAILED_PACKAGES+=("$pkg")
-        done
+    # The desktop took a while to install. If the mirrors changed since the databases
+    # were synced, downloads fail.
+    if exe pacman -Syu --noconfirm; then
+        install_optional_pkgs "${APPS[@]}"
     else
-        log "All packages are already installed."
+        # Installing new packages now would be a partial upgrade
+        error "The system upgrade failed, so no applications were installed."
     fi
+    mapfile -t FAILED_PACKAGES < <(pacman -T "${APPS[@]}")
 fi
 
 # --- B. Install Flatpak Apps (INDIVIDUAL MODE) ---
