@@ -48,32 +48,28 @@ trap cleanup_sudo EXIT INT TERM
 # ==============================================================================
 #  4. Installation (Caelestia)
 # ==============================================================================
-section "Repo" "Cloning Caelestia Repository"
-
-CAELESTIA_REPO="https://github.com/caelestia-dots/caelestia.git"
-CAELESTIA_DIR="$HOME_DIR/.local/share/caelestia"
-
-# Clone to .local (Caelestia uses symlinks, not direct copies)
-log "Cloning repository to $CAELESTIA_DIR ..."
-if [ -d $CAELESTIA_DIR ]; then
-    warn "Repository clone failed or already exists. Deleting..."
-    rm -rf "$CAELESTIA_DIR"
-fi
-
-if exe as_user git clone "$CAELESTIA_REPO" "$CAELESTIA_DIR"; then
-    chown -R $TARGET_USER $CAELESTIA_DIR
-    log "repo cloned."
-fi
-
-log "Ensuring fish shell is installed..."
-exe yay -Syu --needed --noconfirm fish
-
 section "Install" "Running Caelestia Installer"
 
-# Switch to user, go home, and run the installer
-if as_user sh -c "cd && fish $CAELESTIA_DIR/install.fish --noconfirm"; then
-    chown -R $TARGET_USER $HOME_DIR/.config
-    success "Caelestia installation script completed."
+VERIFY_LIST="/tmp/shorin_install_verify.list"
+echo "caelestia-cli caelestia-shell hyprland" > "$VERIFY_LIST"
+
+log "Installing the Caelestia CLI..."
+if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None caelestia-cli; then
+    error "Failed to install caelestia-cli."
+    exit 1
+fi
+
+# --noconfirm takes the default answer everywhere: ~/.config is backed up to ~/.config.bak,
+# only the default components are installed, and a setup from the old install.fish is migrated.
+# The installer writes the GTK theme with dconf, which needs a session bus.
+log "Installing the Caelestia dotfiles..."
+if exe as_user env -C "$HOME_DIR" dbus-run-session -- caelestia install --noconfirm; then
+    success "Caelestia installation completed."
+else
+    # Don't go on: enabling the display manager and marking this module as completed
+    # would leave the user with a login screen but no desktop.
+    error "Caelestia installation failed. Run the installer again to retry."
+    exit 1
 fi
 
 # ==============================================================================
@@ -105,4 +101,4 @@ else
     setup_ly
 fi
 
-section "End" "Module 04e (Caelestia) Completed"
+section "End" "Module 04g (Caelestia) Completed"
