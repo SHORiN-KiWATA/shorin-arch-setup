@@ -2,7 +2,7 @@
 image/png=imv.desktop
 video/webm=mpv.desktop
 application/x-shellscript=vim.desktop
-inode/directory=org.gnome.Nautilus.desktop
+inode/directory=thunar.desktop
 image/jpeg=imv.desktop
 image/gif=imv.desktop
 image/webp=imv.desktop
