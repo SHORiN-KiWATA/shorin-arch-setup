@@ -39,7 +39,7 @@ log "Target user for DMS installation: $TARGET_USER"
 
 # 下载并执行安装脚本
 INSTALLER_SCRIPT="/tmp/dms_install.sh"
-DMS_URL="https://install.danklinux.com"
+DMS_URL="https://install.duxlabs.dev"
 
 log "Downloading DMS installer wrapper..."
 if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
@@ -57,7 +57,8 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     fi
     rm -f "$INSTALLER_SCRIPT"
 else
-    warn "Failed to download DMS installer script from $DMS_URL."
+    error "Failed to download DMS installer script from $DMS_URL."
+    exit 1
 fi
 
 
