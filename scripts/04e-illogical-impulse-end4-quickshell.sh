@@ -49,12 +49,12 @@ backup_configs() {
     # ~/.config 里上游会整个替换这些目录，~/.local/share 里只覆盖同名的文件
     mapfile -t names < <(cd "$END4_DIR/dots" && find .config -mindepth 1 -maxdepth 1 && find .local/share -type f)
     [[ ${#names[@]} -gt 0 ]] || return 1
+    # 上游用 cp 写 hyprland.lua，它是软链接时会改到链接指向的文件，所以另存一份内容
+    names+=(.config/hypr/hyprland.lua)
     for name in "${names[@]}"; do
         [[ -e "$HOME_DIR/$name" ]] || continue
         if [[ -d "$HOME_DIR/$name" ]]; then
             as_user rsync -a --mkpath "$HOME_DIR/$name/" "$END4_BACKUP_DIR/$name/" || return 1
-            # 指向目录外面的软链接换成文件的内容，因为上游会写进链接指向的文件。失效的软链接保持原样。
-            as_user rsync -a --copy-unsafe-links "$HOME_DIR/$name/" "$END4_BACKUP_DIR/$name/" 2>/dev/null
         else
             as_user rsync -aL --mkpath "$HOME_DIR/$name" "$END4_BACKUP_DIR/$name" || return 1
         fi
