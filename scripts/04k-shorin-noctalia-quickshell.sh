@@ -36,6 +36,9 @@ log "Installing core shell components..."
 install_desktop_pkgs noctalia niri xwayland-satellite kitty xdg-desktop-portal-gnome niri-sidebar-git satty mpv \
     polkit-gnome qt5-wayland qt6-wayland xorg-xhost sound-theme-freedesktop
 
+# 放在核心包安装成功之后，这样安装失败时，用户原来的桌面不受影响
+disable_panel_services
+
 # --- Dotfiles & Wallpapers ---
 section "Shorin Noctalia" "Dotfiles & Wallpapers"
 log "Deploying user dotfiles..."
