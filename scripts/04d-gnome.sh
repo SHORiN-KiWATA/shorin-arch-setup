@@ -147,7 +147,7 @@ sudo -u "$TARGET_USER" bash <<EOF
     fi
     # =============================================
 
-    echo "   ➜ Applying shortcuts for user: $(whoami)..."
+    echo "   ➜ Applying shortcuts for user: $TARGET_USER..."
 
     # 1. 窗口管理
     SCHEMA="org.gnome.desktop.wm.keybindings"
