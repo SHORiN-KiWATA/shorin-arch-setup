@@ -289,6 +289,9 @@ if [ "$INSTALL_LAZYVIM" = true ]; then
   section "Config" "Applying LazyVim Overrides"
   NVIM_CFG="$HOME_DIR/.config/nvim"
 
+  # 上次克隆到一半被打断时留下的目录，不清掉 git 会拒绝克隆
+  as_user rm -rf "$NVIM_CFG.lazyvim"
+
   if grep -qs "LazyVim/LazyVim" "$NVIM_CFG/lua/config/lazy.lua"; then
     log "LazyVim config already exists. Keeping it."
   elif exe as_user git clone https://github.com/LazyVim/starter "$NVIM_CFG.lazyvim"; then
