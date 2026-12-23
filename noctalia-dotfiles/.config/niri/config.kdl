@@ -83,8 +83,7 @@ spawn-sh-at-startup "qs -c noctalia-shell"
 spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
 // GNOME tracker修复
 spawn-sh-at-startup "systemctl --user set-environment XDG_SESSION_CLASS=user"
-// 输入法
-spawn-at-startup "fcitx5" 
+// 输入法由 XDG 自启动(org.fcitx.Fcitx5.desktop)启动，这里再启动会和它抢输入法协议
 // 截图音效的守护进程
 spawn-at-startup "~/.config/niri/scripts/screenshot-sound.sh"
 // 允许root通过用户的xwayland打开窗口
