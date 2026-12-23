@@ -12,7 +12,12 @@ check_root
 section "Optional" "Network Backend (iwd)"
 
 # Check if NetworkManager is installed before attempting configuration
-if pacman -Qi networkmanager &> /dev/null; then
+if ! pacman -Qi networkmanager &> /dev/null; then
+    log "NetworkManager not found. Skipping iwd configuration."
+elif NetworkManager --print-config | grep -q '^wifi.backend=iwd'; then
+    # For example "Network Manager (iwd backend)" in archinstall. The saved WiFi networks work already.
+    log "NetworkManager already uses iwd. Nothing to change."
+else
     log "NetworkManager detected. Proceeding with iwd backend configuration..."
     
     log "Configuring NetworkManager to use iwd backend..."
@@ -21,31 +26,26 @@ if pacman -Qi networkmanager &> /dev/null; then
         exit 1
     fi
     exe systemctl enable iwd
-    # Ensure directory exists
-    if [ ! -d /etc/NetworkManager/conf.d ]; then
-        mkdir -p /etc/NetworkManager/conf.d
-    fi
-    if [ -f /etc/NetworkManager/conf.d/wifi_backend.conf ];then
-        rm /etc/NetworkManager/conf.d/wifi_backend.conf
-    fi
-    if [ ! -f /etc/NetworkManager/conf.d/iwd.conf  ];then
-        echo -e "[device]\nwifi.backend=iwd" >> /etc/NetworkManager/conf.d/iwd.conf
-        # WiFi profiles written for wpa_supplicant do not all work with iwd, so start clean.
-        # They hold the user's passwords, so they are moved, not deleted. Wired, VPN and
-        # other connections do not depend on the WiFi backend and stay.
-        WIFI_BACKUP="/etc/NetworkManager/wifi-profiles-before-iwd"
-        for profile in /etc/NetworkManager/system-connections/*; do
-            if grep -qsE '^type=(wifi|802-11-wireless)$' "$profile"; then
-                mkdir -p -m 700 "$WIFI_BACKUP"
-                exe mv "$profile" "$WIFI_BACKUP/"
-            fi
-        done
-        if [ -d "$WIFI_BACKUP" ]; then
-            warn "Saved WiFi networks were moved to $WIFI_BACKUP. Enter your WiFi password again after rebooting."
+    
+    # NetworkManager does not connect to WiFi profiles written for wpa_supplicant by itself after the
+    # switch, and connecting by hand can fail. They hold the user's passwords, so they are moved, not
+    # deleted. Wired, VPN and other connections do not depend on the WiFi backend and stay.
+    WIFI_BACKUP="/etc/NetworkManager/wifi-profiles-before-iwd"
+    for profile in /etc/NetworkManager/system-connections/*; do
+        if grep -qsE '^type=(wifi|802-11-wireless)$' "$profile"; then
+            mkdir -p -m 700 "$WIFI_BACKUP"
+            exe mv "$profile" "$WIFI_BACKUP/"
         fi
+    done
+    
+    mkdir -p /etc/NetworkManager/conf.d
+    # This file is read after iwd.conf and would override it
+    rm -f /etc/NetworkManager/conf.d/wifi_backend.conf
+    echo -e "[device]\nwifi.backend=iwd" > /etc/NetworkManager/conf.d/iwd.conf
+    
+    if [ -d "$WIFI_BACKUP" ]; then
+        warn "After rebooting, connect to your WiFi again and enter its password. The previous WiFi settings are in $WIFI_BACKUP."
     fi
     log "Notice: NetworkManager restart deferred. Changes will apply after reboot."
     success "Network backend configured (iwd)."
-else
-    log "NetworkManager not found. Skipping iwd configuration."
 fi
