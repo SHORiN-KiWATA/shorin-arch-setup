@@ -32,59 +32,158 @@ check_dm_conflict
 #  3. Temporary Sudo Access
 # ==============================================================================
 # Grant passwordless sudo temporarily for the installer to run smoothly
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
+grant_temp_sudo
 log "Privilege escalation: Temporary passwordless sudo enabled."
-
-cleanup_sudo() {
-    if [ -f "$SUDO_TEMP_FILE" ]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT INT TERM
 
 # ==============================================================================
 #  4. Installation (Caelestia)
 # ==============================================================================
-section "Repo" "Cloning Caelestia Repository"
-
-CAELESTIA_REPO="https://github.com/caelestia-dots/caelestia.git"
-CAELESTIA_DIR="$HOME_DIR/.local/share/caelestia"
-
-# Clone to .local (Caelestia uses symlinks, not direct copies)
-log "Cloning repository to $CAELESTIA_DIR ..."
-if [ -d $CAELESTIA_DIR ]; then
-    warn "Repository clone failed or already exists. Deleting..."
-    rm -rf "$CAELESTIA_DIR"
-fi
-
-if exe as_user git clone "$CAELESTIA_REPO" "$CAELESTIA_DIR"; then
-    chown -R $TARGET_USER $CAELESTIA_DIR
-    log "repo cloned."
-fi
-
-log "Ensuring fish shell is installed..."
-exe yay -Syu --needed --noconfirm fish
-
 section "Install" "Running Caelestia Installer"
 
-# Switch to user, go home, and run the installer
-if as_user sh -c "cd && fish $CAELESTIA_DIR/install.fish --noconfirm"; then
-    chown -R $TARGET_USER $HOME_DIR/.config
-    success "Caelestia installation script completed."
+rm -f "$VERIFY_LIST"
+echo "caelestia-shell hyprland" >> "$VERIFY_LIST"
+
+INSTALLED_HYPRLAND=$(pacman -Qq hyprland 2>/dev/null)
+if [[ -n "$INSTALLED_HYPRLAND" && "$INSTALLED_HYPRLAND" != "hyprland" ]]; then
+    error "Caelestia installs hyprland, which conflicts with $INSTALLED_HYPRLAND."
+    log "Run 'sudo pacman -S hyprland' and answer y to replace $INSTALLED_HYPRLAND. Then run the installer again."
+    exit 1
 fi
+
+# Packages from another desktop can conflict with the ones Caelestia needs. It installs with --noconfirm and
+# fails on a conflict, so replace them first. "--ask 4" agrees to that in a single transaction: if the download
+# fails, the old package stays. install_desktop_pkgs would skip them, because the old one provides the same name.
+# $1: name that both packages provide, $2: the new package, $3...: more options
+replace_conflicting_pkg() {
+    local installed new="$2"
+    installed=$(pacman -Qq "$1" 2>/dev/null)
+    [[ -n "$installed" && "$installed" != "$new" ]] || return 0
+    log "Replacing $installed with $new..."
+    if ! exe as_user yay -S --noconfirm --ask 4 --needed --answerdiff=None --answerclean=None "${@:3}" "$new"; then
+        error "Failed to replace $installed with $new."
+        exit 1
+    fi
+}
+# Caelestia's README asks for the git version, not the latest tagged one. End4 builds a tagged version (v0.3.2)
+# that also provides quickshell-git, so Caelestia would keep using it.
+replace_conflicting_pkg quickshell quickshell-git
+# A package from End4 depends on adw-gtk-theme-git by name, which would block the replacement.
+replace_conflicting_pkg adw-gtk-theme adw-gtk-theme --assume-installed adw-gtk-theme-git
+
+log "Installing the Caelestia CLI..."
+install_desktop_pkgs caelestia-cli
+
+BACKUP_TIME=$(date +%Y-%m-%d_%H-%M-%S)
+# The next version of the CLI writes this backup and stops with an error if there already is one.
+OLD_BACKUP="$HOME_DIR/caelestia-backup.tar.zst"
+if [[ -e "$OLD_BACKUP" ]]; then
+    if ! as_user mv -T "$OLD_BACKUP" "$HOME_DIR/caelestia-backup-$BACKUP_TIME.tar.zst"; then
+        error "Failed to rename $OLD_BACKUP. Your configs were not changed."
+        exit 1
+    fi
+    log "Renamed the earlier backup $OLD_BACKUP to caelestia-backup-$BACKUP_TIME.tar.zst"
+fi
+
+# Caelestia replaces the configs below after all packages are installed, or rewrites them for its colour theme.
+# If it stops halfway, a Hyprland desktop from before would be left with a mix of old and new files in
+# ~/.config/hypr. So keep a copy to put back. The copy of ~/.config that Caelestia makes in ~/.config.bak can't be
+# used for that: it is incomplete if Caelestia stopped while writing it, and it is only made once.
+CONFIG_BACKUP="$HOME_DIR/shorin-backup-$BACKUP_TIME/.config"
+RESTORE_CONFIGS=false
+# grant_temp_sudo sets an EXIT trap too, so this one also has to revoke the passwordless sudo.
+cleanup() {
+    trap '' INT
+    rm -f "$SUDO_TEMP_FILE"
+    if [[ "$RESTORE_CONFIGS" == true && -d "$CONFIG_BACKUP" ]]; then
+        log "Restoring your previous configs..."
+        as_user rsync -ac --delete "$CONFIG_BACKUP"/* "$HOME_DIR/.config/"
+    fi
+}
+trap cleanup EXIT
+
+for name in hypr fish foot fastfetch btop micro Thunar starship.toml \
+    gtk-3.0 gtk-4.0 fuzzel htop nvtop cava qtengine; do
+    [[ -e "$HOME_DIR/.config/$name" ]] || continue
+    if ! as_user mkdir -p "$CONFIG_BACKUP" || ! as_user cp -a "$HOME_DIR/.config/$name" "$CONFIG_BACKUP/"; then
+        error "Failed to back up ~/.config/$name. Your configs were not changed."
+        exit 1
+    fi
+done
+[[ ! -d "$CONFIG_BACKUP" ]] || log "Your previous configs were saved to $CONFIG_BACKUP"
+
+# --noconfirm takes the default answer everywhere: ~/.config is backed up, only the default
+# components are installed, and a setup from the old install.fish is migrated.
+# The installer writes the GTK theme with dconf, which needs a session bus.
+log "Installing the Caelestia dotfiles..."
+RESTORE_CONFIGS=true
+if exe as_user env -C "$HOME_DIR" dbus-run-session -- caelestia install --noconfirm; then
+    RESTORE_CONFIGS=false
+    # iNiR and DMS hook into the Hyprland session and would start next to Caelestia's panel. Keep them in niri.
+    as_user rm -f "$HOME_DIR"/.config/systemd/user/hyprland-session.target.wants/{inir,dms}.service
+    success "Caelestia installation completed."
+else
+    # Don't go on: enabling the display manager and marking this module as completed
+    # would leave the user with a login screen but no desktop.
+    error "Caelestia installation failed. Run the installer again to retry."
+    exit 1
+fi
+
+# ==============================================================================
+#  wallpaper
+# ==============================================================================
+section "Config" "wallpaper"
+
+log "Deploying wallpapers..."
+WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
+# Caelestia's wallpaper switcher reads this directory by default
+WALLPAPER_DIR="$HOME_DIR/Pictures/Wallpapers"
+chown -R "$TARGET_USER:" "$WALLPAPER_SOURCE_DIR"
+as_user mkdir -p "$WALLPAPER_DIR"
+force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
 
 # ==============================================================================
 #  file manager
 # ==============================================================================
 section "config" "file manager"
 
-if ! command -v thunar; then
-    
-    exe yay -S --needed --noconfirm thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome rime-wanxiang-gram-zh-hans
-    
+# Caelestia installs thunar, gnome-keyring and polkit-gnome itself, but not the packages for thumbnails,
+# archives and network shares. The desktop works without them.
+install_optional_pkgs tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin
+
+# ==============================================================================
+#  language & input method
+# ==============================================================================
+section "Config" "language & input method"
+
+# Keep the fcitx5 setup of a user who already has one
+if [ ! -f "$HOME_DIR/.config/fcitx5/profile" ]; then
+    chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
+    force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
+fi
+
+# hypr-user.lua belongs to the user, Caelestia never overwrites it.
+# Hyprland doesn't process XDG autostart entries, so fcitx5 has to be started here.
+HYPR_USER_CONFIG="$HOME_DIR/.config/caelestia/hypr-user.lua"
+if ! grep -qs "fcitx5" "$HYPR_USER_CONFIG"; then
+    log "Writing language and fcitx5 settings to $HYPR_USER_CONFIG..."
+    # Programs started from the shell inherit Hyprland's environment. Those started by D-Bus or systemd,
+    # such as the file chooser, don't: "true" makes Hyprland export the language to them as well.
+    as_user mkdir -p "$HOME_DIR/.config/caelestia"
+    as_user tee -a "$HYPR_USER_CONFIG" >/dev/null <<'EOT'
+
+-- language
+hl.env("LANG", "zh_CN.UTF-8", true)
+hl.env("LANGUAGE", "zh_CN:en", true)
+
+-- fcitx5
+hl.env("XMODIFIERS", "@im=fcitx")
+hl.env("QT_IM_MODULES", "wayland;fcitx")
+hl.env("QT_IM_MODULE", "fcitx")
+hl.env("SDL_IM_MODULE", "fcitx")
+hl.on("hyprland.start", function()
+    hl.exec_cmd("fcitx5 -d")
+end)
+EOT
 fi
 
 # === 隐藏多余的 Desktop 图标 ===
@@ -99,10 +198,9 @@ section "Config" "Display Manager"
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
-    warn "You will need to start your session manually from the TTY."
 else
     
     setup_ly
 fi
 
-section "End" "Module 04e (Caelestia) Completed"
+section "End" "Module 04g (Caelestia) Completed"
