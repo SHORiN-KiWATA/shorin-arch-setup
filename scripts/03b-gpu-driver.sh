@@ -41,6 +41,10 @@ fi
 # ==============================================================================
 # 2. 自动检测并安装驱动
 # ==============================================================================
+# 上次运行时如果在写入驱动的途中按了 Ctrl+C，pacman 会认为驱动已经装好，这次不再编译内核模块、
+# 更新 initramfs。所以装驱动之前就有 DKMS 源码时，后面补做一次，已经编译好的会跳过。
+HAD_DKMS=$(compgen -G "/usr/src/*/dkms.conf")
+
 log "Running Automated Hardware Detection and Driver Installation..."
 # -a 自动配置所有匹配的 PCI 设备，没有需要装的驱动时也返回 0。它碰到第一个失败的配置就停止，
 # 失败的可能是显卡，也可能是掌机、电源管理等配置，所以只警告，并列出没有装上的
@@ -51,6 +55,13 @@ else
     MISSING=$(comm -23 <(chwd --list | awk '/^╞/ { getline; print $2 }' | sort -u) \
         <(chwd --list-installed | awk '/^│/ { print $2 }' | sort -u) | xargs)
     warn "These chwd hardware profiles were not installed: ${MISSING:-unknown}. To try again later, run: sudo chwd -a"
+fi
+
+if [ -n "$HAD_DKMS" ] && command -v dkms >/dev/null && command -v mkinitcpio >/dev/null; then
+    log "Checking the kernel modules of the drivers that were installed before..."
+    # pacman 的钩子用的就是这个脚本，它从标准输入读取不带开头斜杠的路径
+    (cd / && printf '%s\n' usr/src/*/dkms.conf) | exe /usr/share/libalpm/scripts/dkms install
+    exe mkinitcpio -P || warn "The initramfs could not be updated. Before you restart the computer, run: sudo mkinitcpio -P"
 fi
 
 log "Module 03b completed."
