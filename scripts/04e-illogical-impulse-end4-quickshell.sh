@@ -22,7 +22,12 @@ info_kv "Target" "$TARGET_USER"
 # --- Temporary Sudo Privileges ---
 log "Granting temporary sudo privileges..."
 SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
+# 上游用 yay --sudoloop，它会反复运行 sudo -v。sudo -v 默认要求用户的所有 sudo 规则都免密，
+# 而 wheel 组的规则需要密码，所以这里放宽成有一条免密规则即可，否则安装会停在密码提示上。
+cat > "$SUDO_TEMP_FILE" <<EOT
+$TARGET_USER ALL=(ALL) NOPASSWD: ALL
+Defaults:$TARGET_USER verifypw=any
+EOT
 chmod 440 "$SUDO_TEMP_FILE"
 
 cleanup_sudo() {
@@ -52,9 +57,12 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
     log "Executing End4 installer as user ($TARGET_USER)..."
-    log "NOTE: If the installer asks for input, this script might hang."
+    log "NOTE: The installer runs unattended. If a step fails, it asks whether to retry (Enter) or exit (e)."
     
-    if runuser -u "$TARGET_USER" -- bash -c "cd ~ && $INSTALLER_SCRIPT"; then
+    # -- 后面是传给上游 ./setup install 的参数：
+    #   --force          不逐条询问；第一次安装时会把冲突的配置备份到 ~/ii-original-dots-backup
+    #   --skip-sysupdate 跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
+    if as_user bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate"; then
         success "Illogical Impulse End4 installed successfully."
     else
         # 安装失败不应该导致整个系统安装退出，所以只警告
