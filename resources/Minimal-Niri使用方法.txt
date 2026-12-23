@@ -20,7 +20,7 @@ super+左键 移动窗口
 super+V 切换浮动窗口
 super+F9 开关护眼模式（登录后默认开启，晚上屏幕颜色会变暖。色温和经纬度在~/.config/niri/scripts/toggle-wlsunset里修改）
 super+alt+L 锁屏
-super+alt+P 关闭屏幕休眠
+super+alt+P 锁屏、关闭屏幕并休眠
 所有按键看~/.config/niri/binds.kdl。
 
 
