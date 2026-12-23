@@ -6,32 +6,32 @@
 
 # --- 1. 颜色与样式定义 (ANSI) ---
 # 注意：这里定义的是字面量字符串，需要 echo -e 来解析
-export NC='\033[0m'
-export BOLD='\033[1m'
-export DIM='\033[2m'
-export ITALIC='\033[3m'
-export UNDER='\033[4m'
-export H_MAGENTA='\033[1;35m'
+NC='\033[0m'
+BOLD='\033[1m'
+DIM='\033[2m'
+ITALIC='\033[3m'
+UNDER='\033[4m'
+H_MAGENTA='\033[1;35m'
 # 常用高亮色
-export H_RED='\033[1;31m'
-export H_GREEN='\033[1;32m'
-export H_YELLOW='\033[1;33m'
-export H_BLUE='\033[1;34m'
-export H_PURPLE='\033[1;35m'
-export H_CYAN='\033[1;36m'
-export H_WHITE='\033[1;37m'
-export H_GRAY='\033[1;90m'
+H_RED='\033[1;31m'
+H_GREEN='\033[1;32m'
+H_YELLOW='\033[1;33m'
+H_BLUE='\033[1;34m'
+H_PURPLE='\033[1;35m'
+H_CYAN='\033[1;36m'
+H_WHITE='\033[1;37m'
+H_GRAY='\033[1;90m'
 
 # 背景色 (用于标题栏)
-export BG_BLUE='\033[44m'
-export BG_PURPLE='\033[45m'
+BG_BLUE='\033[44m'
+BG_PURPLE='\033[45m'
 
 # 符号定义
-export TICK="${H_GREEN}✔${NC}"
-export CROSS="${H_RED}✘${NC}"
-export INFO="${H_BLUE}ℹ${NC}"
-export WARN="${H_YELLOW}⚠${NC}"
-export ARROW="${H_CYAN}➜${NC}"
+TICK="${H_GREEN}✔${NC}"
+CROSS="${H_RED}✘${NC}"
+INFO="${H_BLUE}ℹ${NC}"
+WARN="${H_YELLOW}⚠${NC}"
+ARROW="${H_CYAN}➜${NC}"
 
 
 check_root() {
@@ -41,6 +41,11 @@ check_root() {
     fi
 }
 check_root
+
+# 语言环境不是 UTF-8 时（例如 LANG 设了但没有生成），pacman 遇到第一个中文文件名就停止解压，
+# 后面的文件都没有，却返回 0。
+# 错误输出也要比较：只有某个 LC_* 没有生成时，这里仍会输出 UTF-8，另外多一行错误，而 pacman 会整个退回 C。
+[ "$(locale charmap 2>&1)" = "UTF-8" ] || export LC_ALL=C.UTF-8
 
 # Ctrl+C 时以 130 退出，install.sh 靠这个退出码判断是用户中断。
 # 没有这一行时，只要正在运行的命令自己处理了 SIGINT 再退出，bash 就会接着执行后面的步骤。
@@ -262,13 +267,16 @@ exe_silent() {
 
 # --- 5. 可复用逻辑块 ---
 
+# 主镜像源是不是 MirrorZ。只看第一个启用的 Server，后面几行是备用
+uses_mirrorz() {
+    grep -m1 -E '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null | grep -qF 'mirrors.cernet.edu.cn'
+}
+
 # 动态选择 Flathub 镜像源 (修复版：使用 echo -e 处理颜色变量)
 select_flathub_mirror() {
     # 0. 跟随 Pre-Flight 的选择：主镜像源是 MirrorZ 时，Flathub 也用 MirrorZ，不弹菜单
     #    (flatpak remote-modify 会写入 url-is-set=true，之后不会被 redirect-url 改回官方)
-    local main_servers
-    main_servers=$(grep -E '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null || true)
-    if [[ -n "$main_servers" ]] && ! grep -qvF 'mirrors.cernet.edu.cn' <<<"$main_servers"; then
+    if uses_mirrorz; then
         log "Main mirrorlist uses MirrorZ. Setting Flathub mirror to MirrorZ (mirrors.cernet.edu.cn)..."
         if exe flatpak remote-modify flathub --url="https://mirrors.cernet.edu.cn/flathub"; then
             success "Mirror updated."
