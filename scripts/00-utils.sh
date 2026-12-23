@@ -429,6 +429,7 @@ wait_for_pacman() {
 # 用法: install_desktop_pkgs 包...
 # 给桌面脚本用：记入核对清单（05-verify-desktop.sh 会读），只安装还没有满足的，失败就退出。
 # 用 pacman -T 判断，因为用户可能装着提供同一个名字的其他版本，例如 niri 的分支版，再装官方版会冲突。
+# 先调用 detect_target_user 和 grant_temp_sudo。
 VERIFY_LIST="/tmp/shorin_install_verify.list"
 install_desktop_pkgs() {
     echo "$*" >> "$VERIFY_LIST"
@@ -444,6 +445,7 @@ install_desktop_pkgs() {
 # 用法: install_optional_pkgs 包...
 # 给桌面脚本装没有也能用的软件：装不上只警告，不写进核对清单。先一起装，失败了再逐个装，这样一个包
 # 装不上不影响其他的。和用户已有的包冲突时不换掉，因为不值得为可选软件删用户的包。
+# 先调用 detect_target_user 和 grant_temp_sudo。
 install_optional_pkgs() {
     local missing pkg
     local yay_install=(as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None)
@@ -464,7 +466,7 @@ install_optional_pkgs() {
 }
 
 # 用法: disable_panel_services
-# 给 niri 桌面脚本用，在开头调用。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
+# 给 niri 桌面脚本用，在软件包装好之后调用，这样装包失败时原来的桌面不变。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
 # 配置不会让它们停下，新桌面会同时出现两个面板。
 disable_panel_services() {
     local unit
