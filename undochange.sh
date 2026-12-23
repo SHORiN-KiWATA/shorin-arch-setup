@@ -33,10 +33,12 @@ stop() {
 
 # A terminal of a desktop belongs to the login. Seconds after a logout, systemd kills all that still
 # runs there, and a rollback that ends halfway can leave a system that does not start. A scope is
-# separate from the login; it is still the same process in the same terminal. The first command tries
-# whether this works, because the system may be damaged.
+# separate from the login; it is still the same process in the same terminal.
+#   - With "bash <(curl ...)" or "curl ... | sudo bash" there is no file that could be started again.
+#   - The first systemd-run only tries whether this works, because the system may be damaged.
 if grep -q '/user@' /proc/self/cgroup; then
-    if systemd-run --quiet --scope sh -c '! grep -q /user@ /proc/self/cgroup' 2> /dev/null; then
+    if [ -f "${BASH_SOURCE[0]}" ] &&
+        timeout --foreground 10 systemd-run --quiet --scope sh -c '! grep -q /user@ /proc/self/cgroup' 2> /dev/null; then
         exec systemd-run --quiet --scope bash "$0" "$@"
     fi
     echo -e "${YELLOW}Warning: Do not log out until the computer restarts by itself. A logout would stop the rollback halfway, and the system might not start.${NC}"
