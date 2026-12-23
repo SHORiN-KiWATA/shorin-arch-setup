@@ -162,9 +162,7 @@ info_kv "Scheduled" "Repo/AUR: ${#APPS[@]}" "Flatpak: ${#FLATPAK_APPS[@]}"
 INTERRUPTED=false
 trap 'INTERRUPTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
 
-# yay and makepkg only use sudo to run pacman. 02a-user.sh allows this without a
-# password (/etc/sudoers.d/10-shorin-nopasswd), unless the user has an own rule in a
-# file that sorts after it; then sudo asks for the password.
+grant_temp_sudo
 
 # On Ctrl+C yay quits at once, but pacman still finishes the package it is writing
 # and keeps the database locked until then.
