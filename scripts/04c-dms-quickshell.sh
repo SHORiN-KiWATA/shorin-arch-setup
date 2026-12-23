@@ -47,9 +47,9 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
     log "Executing DMS installer as user ($TARGET_USER)..."
-    log "NOTE: If the installer asks for input, this script might hang."
+    log "NOTE: The installer is interactive. Choose niri as the window manager: the input method, file manager and screen sharing are only configured for niri."
     # duxinstall 的界面在安装失败、用户中途退出时也返回 0，所以还要检查 dms 命令是否存在。
-    if runuser -u "$TARGET_USER" -- bash -c "cd ~ && $INSTALLER_SCRIPT" && command -v dms &>/dev/null; then
+    if runuser -u "$TARGET_USER" -- env DMS_PRIVESC=sudo bash -c "cd ~ && $INSTALLER_SCRIPT" && command -v dms &>/dev/null; then
         success "DMS installed successfully."
     else
         error "FATAL: The official DMS installer did not finish. You may need to install it manually."
