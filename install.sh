@@ -88,7 +88,7 @@ select_desktop() {
         "Minimal_Labwc|minimallabwc"
         ""
         "Quickshell: End4--illogical_impulse|end4"
-        "Quickshell: DMS--DankMaterialShell|dms"
+        "Quickshell: DMS--Dux Shell|dms"
         "Quickshell: Caelestia|caelestia"
         "Quickshell: iNiR|inir"
     )
