@@ -64,15 +64,15 @@ if [ -n "$HAD_DKMS" ] && command -v dkms >/dev/null && command -v mkinitcpio >/d
     exe mkinitcpio -P || warn "The initramfs could not be updated. Before you restart the computer, run: sudo mkinitcpio -P"
 fi
 
-# 编译失败时，pacman 的钩子和上面的脚本都返回 0，所以自己核对。它们只为装了 headers 的内核编译，
-# 所以只核对这些内核。
+# 编译失败时，pacman 的钩子和上面的脚本都返回 0，所以自己核对。它们只为自己和 headers 都
+# 装了的内核编译，所以只核对这些内核。
 if command -v dkms >/dev/null; then
-    KERNELS=$(compgen -G "/usr/lib/modules/*/build/include" | cut -d/ -f5)
+    KERNELS=$(for dir in /usr/lib/modules/*; do [ -d "$dir/kernel" ] && [ -d "$dir/build/include" ] && basename "$dir"; done)
     for conf in $(compgen -G "/usr/src/*/dkms.conf"); do
         module=$(basename "${conf%/dkms.conf}")
         module="${module%-*}/${module##*-}"
         [ -n "$KERNELS" ] ||
-            warn "The kernel module $module was not built, because no kernel headers are installed, so this driver will not work. Install the headers of your kernel, for example linux-headers."
+            warn "The kernel module $module was not built, because the headers of your kernel are not installed, so this driver will not work. Install them, for example linux-headers for the kernel linux."
         for kernel in $KERNELS; do
             dkms status "$module" -k "$kernel" | grep -q ': installed' ||
                 warn "The kernel module $module could not be built for the kernel $kernel, so this driver will not work with it. To try again and see the reason, run: sudo dkms install $module -k $kernel"
