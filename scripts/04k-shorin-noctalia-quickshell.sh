@@ -129,7 +129,7 @@ fi
 
 # === Theme Components & Browser ===
 log "Installing theme components and browser..."
-THEME_PKGS="matugen adw-gtk-theme firefox nwg-look breeze-cursors"
+THEME_PKGS="adw-gtk-theme firefox nwg-look breeze-cursors"
 echo "$THEME_PKGS" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed $THEME_PKGS
 
