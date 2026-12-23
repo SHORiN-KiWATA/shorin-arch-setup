@@ -24,7 +24,8 @@ fi
 # /tmp/shorin_install_user stays: a resumed run must keep the same target user
 # (02a-user.sh clears it on a fresh run).
 cleanup() {
-    rm -f /etc/sudoers.d/99_shorin_installer_temp
+    # The second file comes from older versions of the installer, which could leave it behind
+    rm -f /etc/sudoers.d/99_shorin_installer_temp /etc/sudoers.d/99_shorin_installer_apps
     # What went wrong in an unfinished step is repeated or solved in the next run, so the
     # summary at the end leaves it out
     [ ! -f "$TEMP_LOG_FILE" ] || sed -i -E "$((LOG_DONE + 1)),\$ s/ \[(WARN|ERROR)\] / [\1 (UNFINISHED STEP)] /" "$TEMP_LOG_FILE"
