@@ -43,10 +43,3 @@ end
 function 滚
 	sysup 
 end
-function raw
-	command ~/.local/bin/random-anime-wallpaper-dms $argv
-end
-
-# Added by LM Studio CLI (lms)
-set -gx PATH $PATH /home/shorin/.lmstudio/bin
-# End of LM Studio CLI section
