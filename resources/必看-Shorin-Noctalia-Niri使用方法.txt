@@ -1,6 +1,6 @@
 可以查阅的文档：
 ArchWiki: https://wiki.archlinux.org/title/Main_page
-NoctaliaWiki: https://noctalia.dev/
+NoctaliaWiki: https://docs.noctalia.dev/
 NiriWiki: https://github.com/niri-wm/niri/wiki
 ShorinArch: https://shorin.xyz/wiki
 Shorin一键配置脚本: https://shorin.xyz/wiki/archsetup
@@ -36,25 +36,38 @@ super+A/D 左右移动窗口（合并列）
 【必要设置】
 1.更换壁纸
 Mod+Alt+W打开壁纸切换器，切换一次壁纸，此时会自动生成所有的主题颜色。
-如果要取消开启时随机更换壁纸的功能可以编辑~/.config/niri/config.kdl，删除自动切换壁纸的spawn-sh-at-stratup。
+如果要取消开启时随机更换壁纸的功能可以编辑~/.config/noctalia/config.toml，删除[hooks]里自动切换壁纸的started那一行。
 
 2.Firefox颜色同步
 打开firefox之后进入扩展页面，我预装好了pywalfox扩展，点进pywalfox扩展的页面点击右上角的fetch。
 
+3.Noctalia的设置
+按Mod+F2打开设置窗口。在窗口里改的设置保存在~/.local/state/noctalia/settings.toml，优先于我预先写好的~/.config/noctalia/config.toml。
+天气默认没有设置地点。在设置窗口的「位置」里填写城市，或者打开「自动定位（IP）」，就会显示天气，控制中心的「夜间模式」也会按当地的日出日落时间自动调节。没有设置地点时，右键点击「夜间模式」可以让它始终开启。
+
 【关于文档管理器】
 有两个，一个是nautilus（图标是蓝色柜子的那个）一个是thunar，主要用thunar。装两个是因为Niri的录屏依赖xdg-desktop-portal-gnome，而这个portal会依赖nautilus，装都装了，我就把nautius的功能都补全了，也不占什么硬盘资源。
 
+thunar的右键菜单里有一部分操作只在用得上的时候显示，由我自制的插件thunar-smart-actions提供：
+粘贴为链接（Ctrl+Shift+V） 剪贴板里有复制的文件时显示
+粘贴图片（Ctrl+Alt+V） 剪贴板里有图片时显示
+在此处打开 VSCode 安装了VSCode时显示
+如果想添加自己的操作，把脚本放进~/.config/Thunar/actions/并给它执行权限即可，写法可以参考里面已有的脚本。
+
+【图标主题】
+文件夹和文件的图标会跟着壁纸变色：文件夹、侧边栏的小图标和文件上的角标用的是Papirus，文件用的是Adwaita。如果想全部用Adwaita，打开~/.config/noctalia/config.toml，在[theme.templates.user.gtk-folder]里换成注释掉的那一行input_path，然后更换一次壁纸即可。
+
 【显示器设置】
-需要编辑~/.config/niri/blur.kdl。
+需要编辑~/.config/niri/outputs.kdl。
 
 【窗口背景模糊（blur）】
-blur相关的设置在~/.config/niri/windowrule.kdl，有需要可以自行调整。
+blur相关的设置在~/.config/niri/blur.kdl，有需要可以自行调整。
 
 【输入法】
-super+空格或者Ctrl+空格切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
-切换为中文后f4可以打开菜单。如果出现卡英文的情况可以试试按右shift解决。
+super+空格切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
+切换为中文后f4可以打开菜单。如果出现卡英文的情况可以试试按shift解决。
 使用fcitx5-configtool可以对输入法进行细节配置
-如果输入法出现异常，看这个页面：https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/wiki/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95
+如果输入法出现异常，看这个页面：https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/archlinux/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95.md
 
 【实用命令】
 运行shorin命令可以看到所有可用的便利命令
@@ -102,7 +115,7 @@ fastfetch：系统信息显示工具
 所有的键位都可以在.config/niri/binds.kdl里找到
 
 【如果不想要了或者安装失败了可以回档】
-/usr/local/bin下有两个脚本可以用来回档到运行脚本之前的状态。
+如果根分区是Btrfs，/usr/local/bin下有两个脚本可以用来回档到运行脚本之前的状态。其他文件系统不支持快照，不会安装这两个脚本，也不能这样回档。
 回到安装桌面前：shorin-de-undochange
 回到运行脚本前：shorin-undochange
 

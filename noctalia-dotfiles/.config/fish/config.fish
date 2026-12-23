@@ -33,7 +33,7 @@ end
 # grub
 abbr grub 'LANGUAGE=en_US.UTF-8 LANG=en_US.UTF-8 sudo grub-mkconfig -o /boot/grub/grub.cfg'
 # 小黄鸭补帧 需要steam安装正版小黄鸭
-abbr lsfg 'LSFG_PROCESS="miyu"'
+abbr lsfg 'LSFGVK_PROFILE="miyu"'
 # fa运行fastfetch
 abbr fa fastfetch
 abbr reboot 'systemctl reboot'
@@ -46,7 +46,3 @@ end
 function raw
 	command ~/.local/bin/random-anime-wallpaper-noctalia $argv
 end
-
-# Added by LM Studio CLI (lms)
-set -gx PATH $PATH /home/shorin/.lmstudio/bin
-# End of LM Studio CLI section

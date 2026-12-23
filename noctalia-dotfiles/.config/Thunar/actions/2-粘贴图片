@@ -1,0 +1,10 @@
+#!/bin/sh
+# Clipboard: image/
+# 把剪贴板里的图片存成当前文件夹里的一个文件。有 PNG 就取 PNG，没有就取第一种图片格式，扩展名跟着格式走。
+types=$(wl-paste -l | grep '^image/')
+type=$(echo "$types" | grep -xm1 image/png || echo "$types" | head -n1)
+[ -n "$type" ] || exit 1
+ext=${type#image/}
+file="$1/img_$(date +%Y-%m-%d_%H-%M-%S).${ext%%+*}"
+wl-paste -n -t "$type" >"$file"
+[ -s "$file" ] || rm -f "$file"

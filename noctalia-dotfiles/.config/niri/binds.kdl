@@ -4,10 +4,10 @@ binds {
     Mod+Shift+Slash hotkey-overlay-title="快捷键教程 Keybind tutorial" { spawn "~/.config/niri/scripts/niri-binds"; }
 
     // alt+tab切换窗口
-    Alt+Tab hotkey-overlay-title="跳转窗口 swich windows" {spawn "qs" "-c" "noctalia-shell" "ipc" "call" "launcher" "windows";}
+    Alt+Tab hotkey-overlay-title="跳转窗口 swich windows" {spawn "noctalia" "msg" "panel-toggle" "launcher" "/win";}
     // 特殊功能
     Mod+F1 hotkey-overlay-title="开关输入法 Toggle fcitx" {spawn-sh "pkill fcitx5 || fcitx5 ";}
-    Mod+F2 hotkey-overlay-title="设置 Settings" { spawn-sh "qs -c noctalia-shell ipc call settings toggle";}
+    Mod+F2 hotkey-overlay-title="设置 Settings" { spawn "noctalia" "msg" "settings-toggle";}
     Mod+F3 hotkey-overlay-title="录屏 Screen record" { spawn "shorin-screenrec-menu";}
     Mod+F5 hotkey-overlay-title="快速存档 Quick save" {spawn "quicksave";}
     Mod+F8 hotkey-overlay-title="快速读档 Quick load" {spawn "quickload";}
@@ -26,11 +26,11 @@ binds {
     // 另一个打开nautilus的快捷键，主要是为了在同时安装thunar和nautilus的情况下打开naultilus
     Mod+Alt+E hotkey-overlay-title=null {spawn "env" "GSK_RENDERER=gl" "nautilus" "--new-window";}
    
-    Mod+Z hotkey-overlay-title="程序菜单 Applauncher" { spawn-sh "qs -c noctalia-shell ipc call launcher toggle || fuzzel"; }
+    Mod+Z hotkey-overlay-title="程序菜单 Applauncher" { spawn-sh "noctalia msg panel-toggle launcher || fuzzel"; }
     // 壁纸选择
-    Mod+Alt+W hotkey-overlay-title="壁纸切换 Wallpaper" { spawn-sh "qs -c noctalia-shell ipc call wallpaper toggle";}
+    Mod+Alt+W hotkey-overlay-title="壁纸切换 Wallpaper" { spawn "noctalia" "msg" "panel-toggle" "wallpaper";}
     // 随机切换壁纸
-    Mod+F10 hotkey-overlay-title="随机切换壁纸 Random wallpaper" { spawn-sh "qs -c noctalia-shell ipc call wallpaper random all";}
+    Mod+F10 hotkey-overlay-title="随机切换壁纸 Random wallpaper" { spawn "noctalia" "msg" "wallpaper-random";}
     // 随机下载壁纸
     Mod+Shift+F10 hotkey-overlay-title="随机下载壁纸 Random Download wallpaper" { spawn "~/.local/bin/random-anime-wallpaper-noctalia";}
 
@@ -220,20 +220,20 @@ binds {
     Mod+Shift+E hotkey-overlay-title="退出niri Quit niri" { quit; }
 
     // 电源菜单
-    Mod+Shift+P hotkey-overlay-title="电源菜单 powermenu" {spawn "qs" "-c" "noctalia-shell" "ipc" "call" "sessionMenu" "toggle";} 
+    Mod+Shift+P hotkey-overlay-title="电源菜单 powermenu" {spawn "noctalia" "msg" "panel-toggle" "session";} 
     // 剪贴板
-    Mod+Alt+V hotkey-overlay-title="剪贴板 Clipboard" {spawn-sh "qs -c noctalia-shell ipc call launcher clipboard";} 
+    Mod+Alt+V hotkey-overlay-title="剪贴板 Clipboard" {spawn "noctalia" "msg" "panel-toggle" "clipboard";} 
     // 锁屏
-    Mod+Alt+L hotkey-overlay-title="锁屏 Lock Screen" {spawn "qs" "-c" "noctalia-shell" "ipc" "call" "lockScreen" "lock"; }
-    // 锁屏、关闭显示器、休眠
-    Mod+Alt+P hotkey-overlay-title="挂起 Suspend" { spawn-sh "niri msg action power-off-monitors && qs -c noctalia-shell ipc call lockScreen lock && systemctl suspend";}
+    Mod+Alt+L hotkey-overlay-title="锁屏 Lock Screen" {spawn "noctalia" "msg" "session" "lock"; }
+    // 锁屏并挂起
+    Mod+Alt+P hotkey-overlay-title="挂起 Suspend" { spawn "noctalia" "msg" "session" "lock-and-suspend";}
 
     // === 媒体控制 ===
-    XF86AudioRaiseVolume { spawn "qs" "-c" "noctalia-shell" "ipc" "call" "volume" "increase"; }
-    XF86AudioLowerVolume { spawn "qs" "-c" "noctalia-shell" "ipc" "call" "volume" "decrease"; }
-    XF86AudioMute { spawn "qs" "-c" "noctalia-shell" "ipc" "call" "volume" "muteOutput"; }
-    XF86MonBrightnessUp { spawn "qs" "-c" "noctalia-shell" "ipc" "call" "brightness" "increase"; }
-    XF86MonBrightnessDown { spawn "qs" "-c" "noctalia-shell" "ipc" "call" "brightness" "decrease"; }
+    XF86AudioRaiseVolume { spawn "noctalia" "msg" "volume-up"; }
+    XF86AudioLowerVolume { spawn "noctalia" "msg" "volume-down"; }
+    XF86AudioMute { spawn "noctalia" "msg" "volume-mute"; }
+    XF86MonBrightnessUp { spawn "noctalia" "msg" "brightness-up"; }
+    XF86MonBrightnessDown { spawn "noctalia" "msg" "brightness-down"; }
 
     // === 工作区导航补充 (无冲突项) ===
     Mod+Page_Down          { focus-workspace-down; }

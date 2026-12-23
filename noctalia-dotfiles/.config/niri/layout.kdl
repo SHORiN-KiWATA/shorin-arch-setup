@@ -141,7 +141,7 @@ layout {
         offset x=-4 y=-4
 
         // You can also change the shadow color and opacity.
-        color "rgba(0, 0, 0, 0.7)"
+        color "#00000070"
     }
 
     // Struts shrink the area occupied by windows, similarly to layer-shell panels.
