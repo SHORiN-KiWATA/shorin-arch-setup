@@ -59,14 +59,22 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     exe systemctl start "user@$TARGET_UID.service"
     
     # -- 后面是传给上游 ./setup install 的参数：
-    #   --force           不逐条询问；第一次安装时会把冲突的配置备份到 ~/ii-original-dots-backup
+    #   --force           不逐条询问
     #   --skip-sysupdate  跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
     #   --skip-plasmaintg 不装 plasma-browser-integration；上游询问时默认不装，--force 却会装上
+    # BACKUP_DIR：上游只在这个目录不存在时才备份会被覆盖的配置，默认目录名是固定的，重新运行时就不备份了。
+    # 目录名带上时间，和 force_copy 的备份用同一种名字。
+    END4_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)"
     as_user env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+        BACKUP_DIR="$END4_BACKUP_DIR" \
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
         bash -c "cd ~ && $INSTALLER_SCRIPT -- --force --skip-sysupdate --skip-plasmaintg"
     INSTALLER_STATUS=$?
     rm -f "$INSTALLER_SCRIPT"
+    
+    if [ -n "$(find "$END4_BACKUP_DIR" -type f -print -quit 2>/dev/null)" ]; then
+        log "Your previous files were saved to $END4_BACKUP_DIR"
+    fi
     
     if [ "$INSTALLER_STATUS" -eq 0 ]; then
         success "Illogical Impulse End4 installed successfully."
