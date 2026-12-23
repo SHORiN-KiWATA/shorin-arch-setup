@@ -38,7 +38,7 @@ quicksave 快速存档
 
 reboot 重启
 poweroff 关机
-suspend 挂起
+systemctl suspend 挂起
 
 【输入法】
 super+空格切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
