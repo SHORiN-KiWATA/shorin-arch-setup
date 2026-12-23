@@ -155,8 +155,8 @@ FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal  xdg-terminal-exe
 echo "$FM_PKGS" >> "$VERIFY_LIST"
 exe as_user paru -S --noconfirm --needed $FM_PKGS
 # 默认终端处理
-if ! grep -q "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
-    echo 'kitty.desktop' >> "$HOME_DIR/.config/xdg-terminals.list"
+if ! grep -qs "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
+    echo 'kitty.desktop' | as_user tee -a "$HOME_DIR/.config/xdg-terminals.list" >/dev/null
 fi
 
 sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
