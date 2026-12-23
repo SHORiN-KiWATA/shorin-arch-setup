@@ -43,6 +43,7 @@ Mod+Alt+W打开壁纸切换器，切换一次壁纸，此时会自动生成所�
 
 3.Noctalia的设置
 按Mod+F2打开设置窗口。在窗口里改的设置保存在~/.local/state/noctalia/settings.toml，优先于我预先写好的~/.config/noctalia/config.toml。
+天气默认没有设置地点。在设置窗口的「位置」里填写城市，或者打开「自动定位（IP）」，就会显示天气，控制中心的「夜间模式」也会按当地的日出日落时间自动调节。没有设置地点时，右键点击「夜间模式」可以让它始终开启。
 
 【关于文档管理器】
 有两个，一个是nautilus（图标是蓝色柜子的那个）一个是thunar，主要用thunar。装两个是因为Niri的录屏依赖xdg-desktop-portal-gnome，而这个portal会依赖nautilus，装都装了，我就把nautius的功能都补全了，也不占什么硬盘资源。

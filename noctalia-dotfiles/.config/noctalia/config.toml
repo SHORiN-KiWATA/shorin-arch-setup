@@ -147,9 +147,6 @@ connect_when_enabled = true
 [battery]
 warning_threshold = 20
 
-[location]
-address = "Tokyo"
-
 [plugins]
 auto_update = "none"
 
