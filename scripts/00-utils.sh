@@ -404,15 +404,13 @@ hide_desktop_file() {
     local user_dir="$HOME_DIR/.local/share/applications"
     local target_file="$user_dir/$filename"
     
-    mkdir -p "$user_dir"
+    as_user mkdir -p "$user_dir"
     
     if [[ -f "$source_file" ]]; then
-        cp -fv "$source_file" "$target_file"
-        if grep -q "^NoDisplay=" "$target_file"; then
-            sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$target_file"
-        else
-            echo "NoDisplay=true" >> "$target_file"
-        fi
+        # 用户自己改过的 .desktop 保留，只在里面加 NoDisplay
+        [[ -e "$target_file" ]] || cp -v "$source_file" "$target_file"
+        # 必须写在 [Desktop Entry] 段里。加到文件末尾时，有 [Desktop Action …] 段的文件会不生效
+        sed -i -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$target_file"
         chown "$TARGET_USER:" "$target_file"
     fi
 }
