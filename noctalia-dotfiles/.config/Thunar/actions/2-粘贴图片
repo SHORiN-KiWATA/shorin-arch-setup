@@ -1,0 +1,4 @@
+#!/bin/sh
+# Clipboard: image/
+# 把剪贴板里的图片存成当前文件夹里的一个文件。
+wl-paste -t image/png >"$1/img_$(date +%Y-%m-%d_%H-%M-%S).png"
