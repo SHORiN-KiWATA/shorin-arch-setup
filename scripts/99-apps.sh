@@ -317,14 +317,15 @@ if [ "$INSTALL_LAZYVIM" = true ]; then
   section "Config" "Applying LazyVim Overrides"
   NVIM_CFG="$HOME_DIR/.config/nvim"
 
-  if [ -d "$NVIM_CFG" ]; then
-    BACKUP_PATH="$HOME_DIR/.config/nvim.old.apps.$(date +%s)"
-    warn "Collision detected. Moving existing nvim config to $BACKUP_PATH"
-    mv "$NVIM_CFG" "$BACKUP_PATH"
-  fi
-
-  log "Cloning LazyVim starter..."
-  if as_user git clone https://github.com/LazyVim/starter "$NVIM_CFG"; then
+  if grep -qs "LazyVim/LazyVim" "$NVIM_CFG/lua/config/lazy.lua"; then
+    log "LazyVim config already exists. Keeping it."
+  elif exe as_user git clone https://github.com/LazyVim/starter "$NVIM_CFG.lazyvim"; then
+    if [ -d "$NVIM_CFG" ]; then
+      BACKUP_PATH="$HOME_DIR/.config/nvim.old.apps.$(date +%s)"
+      warn "Collision detected. Moving existing nvim config to $BACKUP_PATH"
+      mv "$NVIM_CFG" "$BACKUP_PATH"
+    fi
+    mv "$NVIM_CFG.lazyvim" "$NVIM_CFG"
     rm -rf "$NVIM_CFG/.git"
     
     # === 自动配置 fcitx5 切换 ===
@@ -343,6 +344,7 @@ EOF
     success "LazyVim installed (Override) with Fcitx5 fix."
   else
     error "Failed to clone LazyVim."
+    FAILED_PACKAGES+=("lazyvim")
   fi
 fi
 
