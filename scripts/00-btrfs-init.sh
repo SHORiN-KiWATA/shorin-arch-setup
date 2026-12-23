@@ -171,4 +171,12 @@ for name in shorin-undochange shorin-de-undochange; do
     exe install -Dm755 "$PARENT_DIR/undochange.sh" "/usr/local/bin/$name"
 done
 
-log "Module 00 completed. Pure base system secured."
+# 这两种布局 btrfs-assistant 不能恢复：/ 直接在顶层子卷上；/home/.snapshots 是单独挂载的子卷，它找不到对应关系
+if mountpoint -q /home/.snapshots; then
+    warn "/home/.snapshots is mounted separately. shorin-undochange cannot roll back /home with this layout."
+fi
+if [ "$(findmnt -n -o FSROOT /)" = "/" ]; then
+    warn "/ is the top-level Btrfs subvolume. shorin-undochange cannot roll back this layout."
+else
+    log "Module 00 completed. Pure base system secured."
+fi
