@@ -73,7 +73,7 @@ SELECTED_RAW=""
 # Case 1: Timeout (Auto Install ALL - Default to N)
 if [ $READ_STATUS -ne 0 ]; then
     echo "" 
-    warn "Timeout reached (60s). Auto-installing ALL applications from list..."
+    log "Timeout reached (60s). Auto-installing ALL applications from list..."
     SELECTED_RAW=$(grep -vE "^\s*#|^\s*$" "$LIST_FILE" | sed -E 's/[[:space:]]+#/\t#/')
 
 # Case 2: User Input
@@ -218,7 +218,7 @@ if pacman -Qi virt-manager &>/dev/null && ! systemd-detect-virt -q; then
     fi
     success "Virtualization (KVM) configured."
   else
-    error "Virtualization setup is incomplete. See the failed command above."
+    error "Virtualization setup is incomplete, so virtual machines may not start or have no network."
     FAILED_PACKAGES+=("virt-manager (QEMU/KVM setup)")
   fi
 fi
@@ -314,9 +314,7 @@ if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then
     chown "$TARGET_USER:$TARGET_USER" "$REPORT_FILE"
     
     echo ""
-    warn "Some applications failed to install."
-    warn "A report has been saved to:"
-    echo -e "   ${BOLD}$REPORT_FILE${NC}"
+    warn "Some applications failed to install. The list is in $REPORT_FILE"
 else
     success "All scheduled applications processed successfully."
 fi

@@ -2,7 +2,7 @@
 gdu                                      # TUI Disk Usage Analyzer
 baobab                                   # GUI Disk Usage Analyzer
 mission-center                           # System Monitor (Task Manager style)
-gparted                                  # Disk Management Utility (Disks)
+gparted                                  # Disk Management Utility
 gnome-font-viewer                        # manage fonts easily
 fcitx5-mozc                              # Japanese Input Method
 firefox                                  # the best browser on linux
