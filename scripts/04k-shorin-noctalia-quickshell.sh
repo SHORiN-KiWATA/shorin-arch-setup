@@ -66,6 +66,7 @@ log "Applying Nautilus bugfixes and bookmarks..."
 configure_nautilus_user
 # bookmarks修复
 as_user sed -i "s/shorin/$TARGET_USER/g" "$HOME_DIR/.config/gtk-3.0/bookmarks"
+as_user sed -i "s#/home/shorin#$HOME_DIR#g" "$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"
 
 
 # --- Terminal Utilities ---
