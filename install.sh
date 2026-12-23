@@ -404,10 +404,12 @@ RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/
      If the computer was restarted since, run the command from the README again."
 
 interrupted() {
+    # Pressed again while it waits for pacman: stop at once, the next run does the rest
+    trap 'exit 130' INT
     echo ""
     log "Script interrupted by user (Ctrl+C)."
-    # Otherwise the next run finds the database locked
-    wait_for_pacman
+    # This also waits for pacman. Otherwise the next run finds the database locked.
+    finish_interrupted_packages just_now
     log "$RESUME_HINT"
     exit 130
 }
@@ -416,6 +418,7 @@ interrupted() {
 section "Pre-Flight" "System update"
 log "Ensuring system is up-to-date..."
 trap interrupted INT
+finish_interrupted_packages
 
 # The keyring goes first: with an outdated one, signature checks of the other packages fail.
 # -yy, because the mirror may have just changed.

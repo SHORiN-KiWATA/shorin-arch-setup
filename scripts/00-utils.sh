@@ -445,6 +445,63 @@ wait_for_pacman() {
     warn "pacman is still running after 5 minutes. The next steps may fail."
 }
 
+# 用法: finish_interrupted_packages [just_now]
+# 装包时按 Ctrl+C、断电或者写入失败，pacman 会跳过全部收尾钩子，例如编译 GSettings、更新图标缓存。这些包已经算装好，
+# 续装时钩子不会再运行，有的软件就打不开。所以从 pacman 的日志里找出没有走完的事务，把那次装的包按原版本
+# 再装一遍，让钩子运行。装完以后日志里就是走完的，重复运行不会再装。
+#   - 不用联网：官方源的包在 pacman 的缓存里，从 AUR 编译的包，日志里有文件路径。
+#   - 用 -dd 不检查依赖，因为中断时可能还有依赖没有装上。失败只警告，下次运行再试。
+#   - just_now：刚按了 Ctrl+C。pacman 先记 completed 再运行钩子，钩子被 Ctrl+C 杀掉时日志里看不出来，所以一分钟
+#     内装完、后面没有再运行过 pacman 的也算。system_upgrade 的 pacman -Su 收不到 Ctrl+C，不算。
+finish_interrupted_packages() {
+    local name version file names=() files=() missing=() just_now=0
+    wait_for_pacman
+    if [ "${1:-}" = just_now ] && [ -n "$(find /var/log/pacman.log -mmin -1)" ]; then
+        just_now=1
+    fi
+
+    while IFS=$'\t' read -r name version file; do
+        for file in /var/cache/pacman/pkg/"$name-$version"-*.pkg.tar.* "$file"; do
+            if [ -f "$file" ] && [[ "$file" != *.sig ]]; then
+                names+=("$name")
+                files+=("$file")
+                continue 2
+            fi
+        done
+        missing+=("$name")
+    done < <(awk -v just_now="$just_now" '
+        FNR == NR { installed[$1] = $2; next }
+        $2 == "[PACMAN]" && $3 == "Running" {
+            delete last
+            protected = /Running .pacman -Su /
+            for (i = 4; i <= NF; i++) if ($i ~ /\.pkg\.tar/) { gsub(/\047/, "", $i); paths[$i] }
+        }
+        $2 != "[ALPM]" { next }
+        $3 == "transaction" {
+            for (p in now) if ($4 != "completed") left[p] = now[p]
+                else { delete left[p]; if (!protected) last[p] = now[p] }
+            delete now
+        }
+        $3 ~ /^(installed|upgraded|reinstalled|downgraded)$/ { version = $NF; gsub(/[()]/, "", version); now[$4] = version }
+        END {
+            for (p in now) left[p] = now[p]
+            if (just_now) for (p in last) left[p] = last[p]
+            for (p in left) if (installed[p] == left[p]) {
+                path = ""
+                for (f in paths) if (index(f, "/" p "-" left[p] "-")) path = f
+                print p "\t" left[p] "\t" path
+            }
+        }' <(pacman -Q) /var/log/pacman.log)
+
+    if [ ${#files[@]} -gt 0 ]; then
+        log "The installation of ${#files[@]} package(s) was interrupted. Installing them again to finish their setup, please wait..."
+        setsid -w pacman -Udd --noconfirm "${files[@]}" || missing+=("${names[@]}")
+    fi
+    if [ ${#missing[@]} -gt 0 ]; then
+        warn "The setup of these packages was interrupted and could not be finished: ${missing[*]}. If one of them does not work, install it again."
+    fi
+}
+
 # 用法: install_desktop_pkgs 包...
 # 给桌面脚本用：记入核对清单（05-verify-desktop.sh 会读），只安装还没有满足的，失败就退出。
 # 用 pacman -T 判断，因为用户可能装着提供同一个名字的其他版本，例如 niri 的分支版，再装官方版会冲突。
