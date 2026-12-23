@@ -298,6 +298,11 @@ sudo -u "$TARGET_USER" bash -s -- "${EXTENSION_LIST[@]}" <<EOF
     for ext in "\$@"; do
         enable_extension "\$ext"
     done
+
+    # Arch 更新扩展默认用 gnome-terminal 更新，这里没有安装它，改用 ghostty；更新完仍然等按回车再关闭。
+    # 扩展的 schema 不在系统目录里，gsettings 找不到，所以用 dconf 直接写
+    echo "   ➜ Setting the Arch update command to Ghostty..."
+    dconf write /org/gnome/shell/extensions/arch-update/update-cmd "'ghostty -e /bin/sh -c \"sudo pacman -Syu ; echo Done - Press enter to exit; read _\"'"
 EOF
 
 #=================================================
