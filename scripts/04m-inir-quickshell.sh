@@ -68,6 +68,9 @@ if [[ $? -ne 0 ]]; then
     exit 1
 fi
 
+# 放在下载成功之后，这样下载失败时，用户原来的桌面不受影响。inir.service 随后由 setup 重新启用。
+disable_panel_services
+
 # setup 只有连得上用户的 systemd 时才安装 inir.service，所以先启动它，并把地址传给安装器。
 TARGET_UID=$(id -u "$TARGET_USER")
 exe systemctl start "user@$TARGET_UID.service"

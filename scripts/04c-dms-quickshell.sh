@@ -49,6 +49,9 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     chmod +x "$INSTALLER_SCRIPT"
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
+    # 放在下载成功之后，这样下载失败时，用户原来的桌面不受影响
+    disable_panel_services
+
     log "Executing DMS installer as user ($TARGET_USER)..."
     # 给出 --compositor 和 --term 后 duxinstall 会无人值守运行，可选组件（包括登录管理器 dux-greeter）默认不安装。
     # 已有的 niri、kitty 配置默认会被保留，这样装完没有 DMS 的快捷键，所以用 --replace-configs 换成 DMS 的配置。
@@ -77,13 +80,7 @@ fi
 # ==============================================================================
 section "Config" "dms autostart"
 
-DMS_AUTOSTART_LINK="$HOME_DIR/.config/systemd/user/niri.service.wants/dms.service"
 DMS_NIRI_CONFIG_FILE="$HOME_DIR/.config/niri/config.kdl"
-
-if [[ -L "$DMS_AUTOSTART_LINK" ]]; then
-    log "Detect DMS systemd service enabled, disabling ...."
-    rm -f "$DMS_AUTOSTART_LINK"
-fi
 
 if ! grep -E -q "^[[:space:]]*spawn-at-startup.*dms.*run" "$DMS_NIRI_CONFIG_FILE"; then
     log "Enabling DMS autostart in niri config.kdl..."
