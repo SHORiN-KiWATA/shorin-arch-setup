@@ -23,6 +23,11 @@ section "Phase 7" "GRUB Customization & Theming"
 
 # --- Helper Functions ---
 
+# 像 grub-mkconfig 那样（set -e）加载标准输入里的配置，列出全部 GRUB_ 变量。加载出错时返回非零
+load_grub_config() {
+    bash -ec '. /dev/stdin >/dev/null; declare -p ${!GRUB_@}' 2>/dev/null
+}
+
 # 用法: manage_kernel_param add|remove <参数>
 # 逐个参数比较，等号前面相同就算同一个参数，add 会换掉旧的值。
 # modprobe.blacklist 可以写多次，效果累加，所以只去掉完全相同的，不动用户自己加的。
@@ -43,15 +48,16 @@ manage_kernel_param() {
     if [ "$action" == "add" ]; then kept+=("$param"); fi
     
     line="GRUB_CMDLINE_LINUX_DEFAULT=\"$(sed 's/[\\"$`]/\\&/g' <<<"${kept[*]}")\""
-    # 换掉最后一处，它才是生效的那处。没有这一行，或者原来的值跨多行、只换第一行会写坏文件时，
-    # 在末尾加一行，它会盖过前面的
-    local content
+    # 换掉最后一处，它才是生效的那处。原来的值跨多行、后面还有 += 时，只换这一行不对，所以和「在末尾加
+    # 一行」的结果比较，有任何一个 GRUB_ 变量不同就改用后者
+    local content appended loaded
     content=$(LINE="$line" awk '
         NR == FNR { if (/^GRUB_CMDLINE_LINUX_DEFAULT=/) last = FNR; next }
         FNR == last { print ENVIRON["LINE"]; next }
         { print }' "$conf_file" "$conf_file")
-    if ! grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file" || ! bash -n <<<"$content" 2>/dev/null; then
-        content="$(<"$conf_file")"$'\n'"$line"
+    appended="$(<"$conf_file")"$'\n'"$line"
+    if ! loaded=$(load_grub_config <<<"$content") || [ "$loaded" != "$(load_grub_config <<<"$appended")" ]; then
+        content="$appended"
     fi
     printf '%s\n' "$content" > "$conf_file"
 }
