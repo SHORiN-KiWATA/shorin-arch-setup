@@ -49,9 +49,13 @@ cleanup() {
     fi
     # setup 还没有写入自己的 niri 配置就停下时，把用户原来的移回去，面板也恢复成原来的。
     # setup 在写入配置之前就启用了 inir.service，留着会和原来的面板同时出现。
-    if [[ -n "$NIRI_BACKUP_DIR" && ! -e "$NIRI_CONFIG_DIR" ]]; then
+    # 看 config.kdl 而不看目录：DMS 还在运行时，改一次布局就会重新建出这个目录，里面只有它刚写的文件。
+    if [[ -n "$NIRI_BACKUP_DIR" && ! -e "$NIRI_CONFIG_DIR/config.kdl" ]]; then
         log "Restoring your previous niri config and panel..."
-        exe as_user mv "$NIRI_BACKUP_DIR/niri" "$NIRI_CONFIG_DIR"
+        if [[ -e "$NIRI_CONFIG_DIR" ]]; then
+            exe as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/niri.new"
+        fi
+        exe as_user mv -T "$NIRI_BACKUP_DIR/niri" "$NIRI_CONFIG_DIR"
         rm -f "$NIRI_WANTS_DIR/inir.service"
         if [[ -n "$DMS_SERVICE" ]]; then
             exe as_user ln -s "$DMS_SERVICE" "$NIRI_WANTS_DIR/dms.service"
