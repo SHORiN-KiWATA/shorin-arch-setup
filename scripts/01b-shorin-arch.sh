@@ -16,22 +16,8 @@ KEY_FPR="8ED9ABE61CDBAABAC4B6A694C9218E60C13B4BA8"
 KEY_FILE="$PARENT_DIR/resources/shorin-arch/shorin-arch.asc"
 
 # ------------------------------------------------------------------------------
-# 1. Add repository to pacman.conf
-# ------------------------------------------------------------------------------
-if grep -q "^\[shorin-arch\]" /etc/pacman.conf; then
-    success "shorin-arch repository already exists."
-else
-    log "Adding shorin-arch repository to pacman.conf..."
-    echo "" >> /etc/pacman.conf
-    cat <<EOT >> /etc/pacman.conf
-[shorin-arch]
-Server = https://repo.shorin.xyz/archlinux/\$arch
-EOT
-    success "Repository added."
-fi
-
-# ------------------------------------------------------------------------------
-# 2. Import and sign GPG key
+# 1. Import and sign GPG key
+#    Before adding the repository: pacman refuses a database signed with an unknown key
 # ------------------------------------------------------------------------------
 if [ ! -r "$KEY_FILE" ]; then
     error "Bundled GPG public key not found: $KEY_FILE"
@@ -69,12 +55,24 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 3. Refresh database
+# 2. Add repository to pacman.conf
 # ------------------------------------------------------------------------------
-if ! exe pacman -Syu --noconfirm; then
-    error "Failed to refresh the databases after adding the shorin-arch repository. Check your network."
-    exit 1
+if grep -q "^\[shorin-arch\]" /etc/pacman.conf; then
+    success "shorin-arch repository already exists."
+else
+    log "Adding shorin-arch repository to pacman.conf..."
+    # Try it with a copy first: with an unreachable repository in pacman.conf, every later
+    # "pacman -Sy" fails, also in the next run of the installer
+    REPO=$'\n[shorin-arch]\nServer = https://repo.shorin.xyz/archlinux/$arch'
+    TEST_CONF=$(mktemp)
+    cat /etc/pacman.conf - > "$TEST_CONF" <<< "$REPO"
+    if exe pacman --config "$TEST_CONF" -Syu --noconfirm; then
+        echo "$REPO" >> /etc/pacman.conf
+        success "Repository added."
+    else
+        warn "The shorin-arch repository could not be reached and was not added. Its packages are built from the AUR instead."
+    fi
+    rm -f "$TEST_CONF"
 fi
-success "Shorin Arch repository configured."
 
 log "Module 01b completed."
