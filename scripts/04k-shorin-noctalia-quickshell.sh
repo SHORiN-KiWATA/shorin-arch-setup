@@ -116,8 +116,9 @@ install_desktop_pkgs adw-gtk-theme firefox breeze-cursors
 # 配置 Firefox Pywalfox 与 uBlock Origin 插件安装政策
 log "Configuring Firefox extensions policy..."
 POL_DIR="/etc/firefox/policies"
-exe mkdir -p "$POL_DIR"
-cat << 'EOF' > "$POL_DIR/policies.json"
+if [ ! -e "$POL_DIR/policies.json" ]; then
+    exe mkdir -p "$POL_DIR"
+    cat << 'EOF' > "$POL_DIR/policies.json"
 {
   "policies": {
     "Extensions": {
@@ -129,8 +130,13 @@ cat << 'EOF' > "$POL_DIR/policies.json"
   }
 }
 EOF
-exe chmod 755 "$POL_DIR"
-exe chmod 644 "$POL_DIR/policies.json"
+    exe chmod 755 "$POL_DIR"
+    exe chmod 644 "$POL_DIR/policies.json"
+elif grep -q pywalfox "$POL_DIR/policies.json"; then
+    log "$POL_DIR/policies.json already exists, leaving it unchanged."
+else
+    warn "$POL_DIR/policies.json already exists, leaving it unchanged. To sync Firefox colors, install the Pywalfox extension in Firefox."
+fi
 
 
 # --- Desktop Cleanup & Tutorials ---
