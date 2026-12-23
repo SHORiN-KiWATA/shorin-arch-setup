@@ -6,7 +6,6 @@
 
 # 1. 加载工具集
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PARENT_DIR="$(dirname "$SCRIPT_DIR")"
 source "$SCRIPT_DIR/00-utils.sh"
 
 # 2. 检查 Root 权限
@@ -50,9 +49,16 @@ if [ "$SKIP_CREATION" = true ]; then
     fi
 else
     log "Creating new user '${TARGET_USER}'..."
-    # 使用 -m 创建家目录，-g wheel 加入特权组
-    exe useradd -m -G wheel -s /bin/bash "$TARGET_USER"
-    
+    # 使用 -m 创建家目录，-G wheel 加入特权组
+    if ! exe useradd -m -G wheel -s /bin/bash "$TARGET_USER"; then
+        error "Failed to create user '${TARGET_USER}'."
+        exit 1
+    fi
+fi
+
+# L 表示账户锁定，还没有设密码，无法登录。上次运行在设密码之前中断时，账户已经存在，
+# 所以这里看密码状态，不看账户是不是刚创建的
+while [ "$(passwd -S "$TARGET_USER" | awk '{print $2}')" = "L" ]; do
     log "Setting password for ${TARGET_USER}..."
     echo -e "   ${H_GRAY}--------------------------------------------------${NC}"
     # passwd 必须交互运行
@@ -62,11 +68,13 @@ else
     
     if [ $PASSWORD_STATUS -eq 0 ]; then
         success "Password set successfully."
+    elif [ -t 0 ]; then
+        warn "The password was not set. Please try again."
     else
         error "Failed to set password. Script aborted."
         exit 1
     fi
-fi
+done
 
 # 1. 配置 Sudoers
 log "Configuring sudoers access..."
