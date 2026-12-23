@@ -78,9 +78,43 @@ fi
 section "config" "file manager"
 
 # Caelestia installs thunar itself, but not the packages for thumbnails, archives and network shares
-FM_PKGS="thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome rime-wanxiang-gram-zh-hans"
+FM_PKGS="thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring polkit-gnome"
 echo "$FM_PKGS" >> "$VERIFY_LIST"
 exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FM_PKGS
+
+# ==============================================================================
+#  input method
+# ==============================================================================
+section "Config" "input method"
+
+IM_PKGS="rime-wanxiang-gram-zh-hans"
+echo "$IM_PKGS" >> "$VERIFY_LIST"
+exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $IM_PKGS
+
+# Keep the fcitx5 setup of a user who already has one
+if [ ! -f "$HOME_DIR/.config/fcitx5/profile" ]; then
+    chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
+    force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
+fi
+
+# hypr-user.lua belongs to the user, Caelestia never overwrites it.
+# Hyprland doesn't process XDG autostart entries, so fcitx5 has to be started here.
+HYPR_USER_CONFIG="$HOME_DIR/.config/caelestia/hypr-user.lua"
+if ! grep -qs "fcitx5" "$HYPR_USER_CONFIG"; then
+    log "Enabling fcitx5 in $HYPR_USER_CONFIG..."
+    as_user mkdir -p "$HOME_DIR/.config/caelestia"
+    as_user tee -a "$HYPR_USER_CONFIG" >/dev/null <<'EOT'
+
+-- fcitx5
+hl.env("XMODIFIERS", "@im=fcitx")
+hl.env("QT_IM_MODULES", "wayland;fcitx")
+hl.env("QT_IM_MODULE", "fcitx")
+hl.env("SDL_IM_MODULE", "fcitx")
+hl.on("hyprland.start", function()
+    hl.exec_cmd("fcitx5 -d")
+end)
+EOT
+fi
 
 # === 隐藏多余的 Desktop 图标 ===
 section "Config" "Hiding useless .desktop files"
