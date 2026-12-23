@@ -131,12 +131,6 @@ if grep -q "\[archlinuxcn\]" /etc/pacman.conf; then
 else
     log "Adding archlinuxcn mirrors to pacman.conf..."
     
-    # Timezone check: KISS approach, works reliably inside arch-chroot and host system
-    LOCAL_TZ=""
-    if [ -L /etc/localtime ]; then
-        LOCAL_TZ=$(readlink -f /etc/localtime)
-    fi
-    
     # Follow the Pre-Flight choice: if the main mirrorlist is MirrorZ
     # (mirrors.cernet.edu.cn), archlinuxcn goes through MirrorZ as well.
     MAIN_SERVERS=$(grep -E '^[[:space:]]*Server[[:space:]]*=' /etc/pacman.d/mirrorlist 2>/dev/null || true)
@@ -149,8 +143,8 @@ else
         cat <<EOT >> /etc/pacman.conf
 Server = https://mirrors.cernet.edu.cn/archlinuxcn/\$arch
 EOT
-    elif [[ "$LOCAL_TZ" == *"Asia/Shanghai"* ]]; then
-        log "Timezone is Asia/Shanghai. Applying mainland mirrors..."
+    elif [ "$CN_MIRROR" == "1" ]; then
+        log "Mainland China detected. Applying mainland mirrors..."
         cat <<EOT >> /etc/pacman.conf
 Server = https://mirrors.ustc.edu.cn/archlinuxcn/\$arch
 Server = https://mirrors.tuna.tsinghua.edu.cn/archlinuxcn/\$arch
@@ -158,7 +152,7 @@ Server = https://mirrors.hit.edu.cn/archlinuxcn/\$arch
 Server = https://repo.huaweicloud.com/archlinuxcn/\$arch
 EOT
     else
-        log "Non-Shanghai timezone detected. Prepending global repo.archlinuxcn.org mirror..."
+        log "Outside mainland China. Prepending global repo.archlinuxcn.org mirror..."
         cat <<EOT >> /etc/pacman.conf
 Server = https://repo.archlinuxcn.org/\$arch
 Server = https://mirrors.ustc.edu.cn/archlinuxcn/\$arch

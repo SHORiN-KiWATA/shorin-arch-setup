@@ -31,7 +31,11 @@ trap cleanup EXIT
 
 # --- Environment ---
 export DEBUG=${DEBUG:-0}
+# Mainland China is detected once here; the modules only read CN_MIRROR.
 export CN_MIRROR=${CN_MIRROR:-0}
+if [[ "$(readlink -f /etc/localtime)" =~ Asia/(Shanghai|Chongqing|Urumqi|Harbin)$ ]] || [ "$DEBUG" == "1" ]; then
+    CN_MIRROR=1
+fi
 
 check_root
 chmod +x "$SCRIPTS_DIR"/*.sh
@@ -236,10 +240,10 @@ sys_dashboard() {
     echo -e "${H_BLUE}║${NC} ${BOLD}Desktop${NC}  : ${H_CYAN}${DESKTOP_ENV^^}${NC}"
     echo -e "${H_BLUE}║${NC} ${BOLD}Modules${NC}  : ${#OPTIONAL_MODULES[@]} optional module(s) selected"
     
-    if [ "$CN_MIRROR" == "1" ]; then
-        echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : ${H_YELLOW}CN Optimized (Manual)${NC}"
-    elif [ "$DEBUG" == "1" ]; then
+    if [ "$DEBUG" == "1" ]; then
         echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : ${H_RED}DEBUG FORCE (CN Mode)${NC}"
+    elif [ "$CN_MIRROR" == "1" ]; then
+        echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : ${H_YELLOW}CN Optimized${NC}"
     else
         echo -e "${H_BLUE}║${NC} ${BOLD}Network${NC}  : Global Default"
     fi
@@ -326,11 +330,10 @@ if grep -q "^REFLECTOR_DONE$" "$STATE_FILE"; then
     echo -e "   ${H_GREEN}✔${NC} Mirrorlist previously optimized."
     echo -e "   ${DIM}   Skipping mirror steps (Resume Mode)...${NC}"
 else
-    CURRENT_TZ=$(readlink -f /etc/localtime)
     REFLECTOR_ARGS="--protocol https -a 12 -f 10 --sort rate --save /etc/pacman.d/mirrorlist --verbose"
 
     MIRROR_DONE=0
-    if [[ "$CURRENT_TZ" =~ Asia/(Shanghai|Chongqing|Urumqi|Harbin)$ ]] || [ "$CN_MIRROR" == "1" ] || [ "$DEBUG" == "1" ]; then
+    if [ "$CN_MIRROR" == "1" ]; then
         echo ""
         log "Mainland China detected. Checking MirrorZ (mirrors.cernet.edu.cn)..."
         if [[ "$(curl -fsSL --max-time 8 https://mirrors.cernet.edu.cn/archlinux/lastsync 2>/dev/null)" =~ ^[0-9]+$ ]]; then

@@ -156,14 +156,8 @@ section "Step 8/8" "Flatpak"
 exe pacman -S --noconfirm --needed flatpak
 exe flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-CURRENT_TZ=$(readlink -f /etc/localtime)
-IS_CN_ENV=false
-if [[ "$CURRENT_TZ" == *"Shanghai"* ]] || [ "$CN_MIRROR" == "1" ] || [ "$DEBUG" == "1" ]; then
-    IS_CN_ENV=true
+if [ "$CN_MIRROR" == "1" ]; then
     info_kv "Region" "China Optimization Active"
-fi
-
-if [ "$IS_CN_ENV" = true ]; then
     select_flathub_mirror
 else
     log "Using Global Sources."

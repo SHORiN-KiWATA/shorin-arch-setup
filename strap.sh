@@ -97,7 +97,7 @@ is_china_environment() {
         current_tz=$(readlink -f /etc/localtime || true)
     fi
 
-    if [[ "$current_tz" == *"Asia/Shanghai"* ]]; then
+    if [[ "$current_tz" =~ Asia/(Shanghai|Chongqing|Urumqi|Harbin)$ ]]; then
         return 0
     fi
 
