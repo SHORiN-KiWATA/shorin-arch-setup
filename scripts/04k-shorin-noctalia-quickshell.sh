@@ -12,7 +12,6 @@ else
 fi
 
 check_root
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST" # 确保每次运行生成全新的订单
 
 # --- Identify User & DM Check ---
@@ -31,14 +30,11 @@ check_dm_conflict
 grant_temp_sudo
 
 # --- Installation: Core Components ---
-AUR_HELPER="paru"
 section "Shorin Noctalia" "Core Components"
 log "Installing core shell components..."
 
-CORE_PKGS="noctalia niri xwayland-satellite kitty xdg-desktop-portal-gnome niri-sidebar-git satty mpv polkit-gnome qt5-wayland qt6-wayland xorg-xhost sound-theme-freedesktop"
-
-echo "$CORE_PKGS" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed $CORE_PKGS
+install_desktop_pkgs noctalia niri xwayland-satellite kitty xdg-desktop-portal-gnome niri-sidebar-git satty mpv \
+    polkit-gnome qt5-wayland qt6-wayland xorg-xhost sound-theme-freedesktop
 
 # --- Dotfiles & Wallpapers ---
 section "Shorin Noctalia" "Dotfiles & Wallpapers"
@@ -58,14 +54,9 @@ force_copy "$WALLPAPER_SOURCE_DIR/." "$WALLPAPER_DIR/"
 # --- File Manager & Terminal Setup ---
 section "Shorin Noctalia" "File Manager & Terminal"
 log "Installing Nautilus, Thunar and dependencies..."
-FM_PKGS1="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
-FM_PKGS2="xdg-desktop-portal-gtk thunar tumbler ffmpegthumbnailer poppler-glib gvfs-smb file-roller thunar-archive-plugin gnome-keyring thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf"
-
-echo "$FM_PKGS1" >> "$VERIFY_LIST"
-echo "$FM_PKGS2" >> "$VERIFY_LIST"
-
-exe pacman -S --noconfirm --needed $FM_PKGS1
-exe as_user "$AUR_HELPER" -S --noconfirm --needed $FM_PKGS2
+install_desktop_pkgs nautilus nautilus-open-any-terminal thunar thunar-archive-plugin thunar-volman xdg-desktop-portal-gtk \
+    gvfs-smb gvfs-mtp gvfs-gphoto2 file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav \
+    tumbler ffmpegthumbnailer poppler-glib webp-pixbuf-loader libgsf icoextract python-pillow
 # 创建模板文件
 as_user mkdir -p "$HOME_DIR/Templates"
 as_user touch "$HOME_DIR/Templates/new" "$HOME_DIR/Templates/new.sh"
@@ -83,12 +74,18 @@ as_user sed -i "s/shorin/$TARGET_USER/g" "$HOME_DIR/.config/gtk-3.0/bookmarks"
 # --- Terminal Utilities ---
 section "Shorin Noctalia" "Terminal Utilities"
 log "Installing terminal utilities..."
-TERM_PKGS="xdg-terminal-exec bat fuzzel shorin-screenrec-menu-git gpu-screen-recorder wf-recorder wl-screenrec-git ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify timg imv cava yazi litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans"
+TERM_PKGS=(xdg-terminal-exec bat fuzzel shorin-screenrec-menu-git gpu-screen-recorder ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify imv cava yazi litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans)
 # 已经装了 AUR 正式版 linuxqq-wayland-fix 时不再装 -git，两个包互相冲突
-pacman -T linuxqq-wayland-fix >/dev/null || TERM_PKGS+=" linuxqq-wayland-fix-git"
+pacman -T linuxqq-wayland-fix >/dev/null || TERM_PKGS+=(linuxqq-wayland-fix-git)
+install_desktop_pkgs "${TERM_PKGS[@]}"
 
-echo "$TERM_PKGS" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed $TERM_PKGS
+# 可有可无的软件，装不上时只警告：终端图片预览、GTK 外观设置、录屏菜单的两个备用后端
+mapfile -t OPTIONAL_PKGS < <(pacman -T timg nwg-look wf-recorder wl-screenrec-git)
+if [ ${#OPTIONAL_PKGS[@]} -gt 0 ] &&
+    ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${OPTIONAL_PKGS[@]}"; then
+    warn "Some optional packages could not be installed: ${OPTIONAL_PKGS[*]}"
+fi
+
 # shorin-contrib
 log "Linking shorin-contrib..."
 as_user shorin link
@@ -106,8 +103,7 @@ section "Shorin Noctalia" "Flatpak & Theme Integration"
 
 if command -v flatpak &>/dev/null; then
     log "Configuring Flatpak overrides and themes..."
-    echo "bazaar" >> "$VERIFY_LIST"
-    exe as_user "$AUR_HELPER" -S --noconfirm --needed bazaar
+    install_desktop_pkgs bazaar
     as_user flatpak override --user --filesystem=xdg-data/themes
     as_user flatpak override --user --filesystem="$HOME_DIR/.themes"
     as_user flatpak override --user --filesystem=xdg-config/gtk-4.0
@@ -119,9 +115,7 @@ fi
 
 # === Theme Components & Browser ===
 log "Installing theme components and browser..."
-THEME_PKGS="adw-gtk-theme firefox nwg-look breeze-cursors"
-echo "$THEME_PKGS" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed $THEME_PKGS
+install_desktop_pkgs adw-gtk-theme firefox breeze-cursors
 
 # 配置 Firefox Pywalfox 与 uBlock Origin 插件安装政策
 log "Configuring Firefox extensions policy..."
