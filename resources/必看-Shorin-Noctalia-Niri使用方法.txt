@@ -55,6 +55,9 @@ thunar的右键菜单里有一部分操作只在用得上的时候显示，由�
 在此处打开 VSCode 安装了VSCode时显示
 如果想添加自己的操作，把脚本放进~/.config/Thunar/actions/并给它执行权限即可，写法可以参考里面已有的脚本。
 
+【图标主题】
+文件夹和文件的图标会跟着壁纸变色：文件夹、侧边栏的小图标和文件上的角标用的是Papirus，文件用的是Adwaita。如果想全部用Adwaita，打开~/.config/noctalia/config.toml，在[theme.templates.user.gtk-folder]里换成注释掉的那一行input_path，然后更换一次壁纸即可。
+
 【显示器设置】
 需要编辑~/.config/niri/outputs.kdl。
 

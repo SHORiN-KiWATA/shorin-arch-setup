@@ -109,7 +109,9 @@ input_path = "templates/starship-colors.toml"
 output_path = "~/.config/starship.toml"
 
 [theme.templates.user.gtk-folder]
-input_path = "templates/gtk-folder/recolor.sh"
+input_path = "templates/gtk-folder-papirus.sh"
+# 全部用 Adwaita 的图标：
+#input_path = "templates/gtk-folder/recolor.sh"
 output_path = "~/.cache/matugen/recoloricons.sh"
 post_hook = "bash ~/.cache/matugen/recoloricons.sh"
 
