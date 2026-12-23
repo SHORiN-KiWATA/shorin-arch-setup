@@ -254,18 +254,23 @@ EXTENSION_LIST=(
 log "Downloading extensions..."
 # --filesystem：此时没有 GNOME 会话，直接下载解压到用户目录，并编译扩展的 schema。
 # 错误输出写进日志：每装一个扩展它都会提示一次无法重启 GNOME Shell。
-# 它下载失败时退出码也可能是 0，所以下面按文件检查结果
-sudo -u "$TARGET_USER" gnome-extensions-cli --filesystem install "${EXTENSION_LIST[@]}" 2>>"$TEMP_LOG_FILE"
-
-MISSING_EXTENSIONS=()
-for ext in "${EXTENSION_LIST[@]}"; do
-    [ -f "$HOME_DIR/.local/share/gnome-shell/extensions/$ext/metadata.json" ] || MISSING_EXTENSIONS+=("$ext")
+# 它下载时没有超时，查询任何一个扩展出错就一个也不装，失败时退出码还可能是 0，
+# 所以在这里限时，按文件检查结果，缺的再试，一共三次。
+# --foreground：不加的话按 Ctrl+C 停不下正在进行的下载
+MISSING_EXTENSIONS=("${EXTENSION_LIST[@]}")
+for _ in 1 2 3; do
+    as_user timeout --foreground 3m gnome-extensions-cli --filesystem install "${MISSING_EXTENSIONS[@]}" 2>>"$TEMP_LOG_FILE"
+    MISSING_EXTENSIONS=()
+    for ext in "${EXTENSION_LIST[@]}"; do
+        [ -f "$HOME_DIR/.local/share/gnome-shell/extensions/$ext/metadata.json" ] || MISSING_EXTENSIONS+=("$ext")
+    done
+    [ ${#MISSING_EXTENSIONS[@]} -eq 0 ] && break
 done
 if [ ${#MISSING_EXTENSIONS[@]} -eq 0 ]; then
     success "All ${#EXTENSION_LIST[@]} extensions installed."
 else
     warn "${#MISSING_EXTENSIONS[@]} extensions were not installed: ${MISSING_EXTENSIONS[*]}"
-    warn "Install them later from https://extensions.gnome.org (details in $TEMP_LOG_FILE)."
+    warn "Install them later from https://extensions.gnome.org. After the installation, the log is in $HOME_DIR/Documents/log-shorin-arch-setup.txt."
 fi
 
 section "Step 5.2" "Enable GNOME Extensions"
