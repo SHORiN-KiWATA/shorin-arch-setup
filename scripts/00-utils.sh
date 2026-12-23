@@ -703,7 +703,41 @@ hide_unstartable_sessions() {
 }
 
 # ==============================================================================
+# set_ly_session - 全新安装后第一次开机时，让 ly 选中会话 $1
+#
+# ly 没有「默认会话」这个设置。有上次登录的记录就选记录里的，没有就选读目录读到的最后一个，
+# 顺序由文件系统决定。所以先替它写好这份记录，用户登录一次之后，ly 会自己改写。
+#   - 会话记的是编号：0 是 shell，1 是 xinitrc，后面按读目录的顺序数 wayland-sessions 和 xsessions，
+#     所以要用不排序的 ls -U。编号不对时，ly 只是默认选中别的会话，仍然能登录。
+#   - 用户要和 ly 一样按 passwd 的顺序全部写上。第一行是上次登录的用户在里面排第几，
+#     少写了人，ly 以后就记不住上次登录的用户和会话。
+# ==============================================================================
+set_ly_session() {
+    local number record
+    # 已经有记录，说明用户用 ly 登录过，保留用户自己选的会话
+    if [ -e /etc/ly/save.txt ] || [ -e /etc/ly/save.ini ]; then
+        return 0
+    fi
+
+    number=$(ls -U /usr/share/wayland-sessions /usr/share/xsessions 2>/dev/null | grep '\.desktop$' |
+        awk -v file="$1.desktop" '$0 == file { print NR + 1; exit }')
+    record=$(getent passwd | awk -F: -v user="$TARGET_USER" -v session="$number" '
+        $3 == 0 || ($3 >= 1000 && $3 <= 60513) { if ($1 == user) last = n + 0; n++; list = list $1 ":" session "\n" }
+        END { if (session != "" && last != "") printf "%d\n%s", last, list }')
+    if [ -z "$record" ]; then
+        warn "Could not select '$1' on the login screen. If another desktop is selected there, change it with the arrow keys."
+        return 0
+    fi
+    log "Selecting '$1' on the login screen for the first login..."
+    echo "$record" > /etc/ly/save.txt
+}
+
+# ==============================================================================
 # setup_ly - 安装并配置 ly 显示管理器
+#
+# 用法: setup_ly [会话名]
+#   会话名是 /usr/share/wayland-sessions 里的文件名，不带 .desktop，例如 setup_ly hyprland。
+#   写了会话名，第一次开机时登录界面默认选中它，也选中目标用户。
 # ==============================================================================
 setup_ly() {
     log "Installing ly display manager..."
@@ -713,6 +747,9 @@ setup_ly() {
     fi
 
     hide_unstartable_sessions
+    if [ -n "${1:-}" ]; then
+        set_ly_session "$1"
+    fi
 
     # 启用服务
     log "Enabling ly service..."
