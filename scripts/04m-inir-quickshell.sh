@@ -66,8 +66,13 @@ if [[ $? -ne 0 ]]; then
     exit 1
 fi
 
+# setup 只有连得上用户的 systemd 时才安装 inir.service，所以先启动它，并把地址传给安装器。
+TARGET_UID=$(id -u "$TARGET_USER")
+exe systemctl start "user@$TARGET_UID.service"
+
 log "Executing iNiR installer as user ($TARGET_USER)..."
-if as_user bash -c "cd ~ && $INIR_REPO_DIR/setup install -y"; then
+if as_user env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
+    bash -c "cd ~ && $INIR_REPO_DIR/setup install -y"; then
     log "iNiR installation process completed successfully."
 else
     warn "iNiR installer returned an error code. You may need to install it manually."
@@ -76,15 +81,15 @@ fi
 
 # ====verify =====
 
-INIR_INSTALLED="false"
-
-if command -v niri &>/dev/null; then
-    INIR_INSTALLED="true"
-else
+if ! command -v niri &>/dev/null; then
     warn "iNiR (niri) command not found after installation. Please verify manually."
     exit 1
 fi
 
+if [[ ! -e "$HOME_DIR/.config/systemd/user/niri.service.wants/inir.service" ]]; then
+    error "inir.service is not enabled for niri, so iNiR would not start after login."
+    exit 1
+fi
 
 # ==============================================================================
 #  autosatrt
@@ -96,9 +101,14 @@ INIR_ENV_CONFIG="$INIR_CONFIG_DIR/40-environment.kdl"
 if ! grep -q "+si:localuser:root" "$INIR_AUTOSTART_CONFIG"; then
     log "Enabling DMS autostart in niri config.kdl..."
     echo 'spawn-at-startup "xhost" "+si:localuser:root"' >> "$INIR_AUTOSTART_CONFIG"
-    echo 'spawn-at-startup "inir" "run"' >> "$INIR_AUTOSTART_CONFIG"
 fi
 
+# iNiR 由 inir.service 启动，拿不到 niri environment 里的语言设置，这里单独设置，让面板显示中文。
+as_user mkdir -p "$HOME_DIR/.config/systemd/user/inir.service.d"
+as_user tee "$HOME_DIR/.config/systemd/user/inir.service.d/locale.conf" >/dev/null << EOT
+[Service]
+Environment=LANG=zh_CN.UTF-8 LANGUAGE=zh_CN.UTF-8
+EOT
 
 # ==============================================================================
 #  fcitx5 configuration and locale
