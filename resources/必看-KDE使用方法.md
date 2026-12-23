@@ -65,7 +65,7 @@ yay -Rns litemiyu-bin
 | 按键 | 作用 |
 |---|---|
 | `Meta+F9` | 磁贴编辑模式开关 |
-| `Meta+W` / `A` / `S` / `D` | 快速铺放（上下左右） |
+| `Meta+W` / `A` / `S` / `D` | 快速铺放（上左下右） |
 
 > 提示：按下 `Meta+F9` 后可以编辑自己喜欢的平铺布局。
 
@@ -74,16 +74,16 @@ yay -Rns litemiyu-bin
 | 按键 | 作用 |
 |---|---|
 | `Meta`（单独按下） | 显示/隐藏桌面总览 |
-| `Meta+Tab` | 切换活动 |
+| `Meta+Shift+A` | 切换活动 |
 | `Meta+Alt+滚轮` | 切换工作区 |
 | `Meta+Ctrl+滚轮` | 缩放屏幕 |
 
 ## 输入法
 
-- `Meta+空格` 或者 `Ctrl+空格` 切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
-- 切换为中文后输入时按下 `F4` 可以打开菜单。如果出现卡英文的情况可以试试按右 `Shift` 解决。
+- `Meta+空格` 切换输入法。第一次使用输入法有可能无法使用，重启一下输入法可以解决。
+- 切换为中文后输入时按下 `F4` 可以打开菜单。如果出现卡英文的情况可以试试按 `Shift` 解决。
 - 使用 `fcitx5-configtool` 命令可以对输入法进行细节配置。
-- 如果输入法出现异常，[看这个页面](https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/wiki/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95)，通常能解决问题，如果无法解决可以在交流群询问。
+- 如果输入法出现异常，[看这个页面](https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/archlinux/%E4%B8%AD%E6%96%87%E8%BE%93%E5%85%A5%E6%B3%95.md)，通常能解决问题，如果无法解决可以在交流群询问。
 
 ## 外观配置
 
