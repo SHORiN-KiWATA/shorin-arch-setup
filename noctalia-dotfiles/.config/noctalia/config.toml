@@ -174,8 +174,8 @@ members = ["cpu", "temp", "ram"]
 glyph = "rocket"
 
 [widget.clock]
-format = "{:%H:%M %a, %b %d}"
-tooltip_format = "{:%H:%M %a, %b %d}"
+format = "{:%H:%M %A, %b %d}"
+tooltip_format = "{:%H:%M %A, %b %d}"
 
 [widget.cpu]
 show_value = false
