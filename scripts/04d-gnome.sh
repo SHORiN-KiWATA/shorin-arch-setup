@@ -365,9 +365,11 @@ fi
 
 as_user mkdir -p "$HOME_DIR/Templates"
 as_user touch "$HOME_DIR/Templates/new"
-# 修复：确保 new.sh 是用户所有，且内容正确
-sudo -u "$TARGET_USER" bash -c "echo '#!/usr/bin/env bash' > $HOME_DIR/Templates/new.sh"
-sudo -u "$TARGET_USER" chmod +x "$HOME_DIR/Templates/new.sh"
+# 只在不存在时创建，重复运行时不清空用户改过的模板
+if [ ! -e "$HOME_DIR/Templates/new.sh" ]; then
+    sudo -u "$TARGET_USER" bash -c "echo '#!/usr/bin/env bash' > $HOME_DIR/Templates/new.sh"
+    sudo -u "$TARGET_USER" chmod +x "$HOME_DIR/Templates/new.sh"
+fi
 
 if command -v flatpak &>/dev/null; then
     sudo -u "$TARGET_USER" flatpak override --user --filesystem=xdg-config/fontconfig
