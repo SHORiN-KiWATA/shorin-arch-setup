@@ -21,9 +21,10 @@ case "$(basename "$0")" in
 esac
 
 # For everything that is found before the first change
+RESULT="Nothing was changed."
 stop() {
     echo -e "${RED}Error: $1${NC}"
-    echo "${2:+$2 }Nothing was changed."
+    echo "${2:+$2 }$RESULT"
     exit 1
 }
 
@@ -33,7 +34,7 @@ stop() {
 # 2. Check Dependencies
 command -v snapper &> /dev/null || stop "Snapper is not installed."
 command -v btrfs-assistant &> /dev/null ||
-    stop "btrfs-assistant is not installed." "Install it with 'pacman -S btrfs-assistant', then run this command again."
+    stop "btrfs-assistant is not installed." "Install it with 'sudo pacman -S btrfs-assistant', then run this command again."
 
 # --- Helper Functions ---
 
@@ -73,49 +74,56 @@ restore_snapshot() {
 
 # How the system in the directory $1 starts. Without GRUB, the boot entries name the kernels.
 boot_setup() {
-    if [ -d /boot/grub ] && [ -x "$1/usr/bin/grub-mkconfig" ]; then echo "GRUB"; else sort -u "$1"/usr/lib/modules/*/pkgbase; fi
-    grep -hsE '^[^#]*_uki=' "$1"/etc/mkinitcpio.d/*.preset | sort -u
+    {
+        if [ -d /boot/grub ] && [ -x "$1/usr/bin/grub-mkconfig" ]; then
+            echo "GRUB"
+        else
+            echo "kernels: $(sort -u "$1"/usr/lib/modules/*/pkgbase | xargs)"
+        fi
+        grep -hsE '^[^#]*_uki=' "$1"/etc/mkinitcpio.d/*.preset | sort -u
+        awk '$1 !~ /^#/ && $2 ~ "^/(boot|efi)" { print $2 " on " $1 }' "$1/etc/fstab"
+    } | paste -sd , | sed 's/,/, /g'
 }
 
 # Stops if it is not certain that the snapshot in the directory $1 can boot after the rollback
 check_bootable() {
-    local before now dir id
-    before=$(boot_setup "$1" | paste -sd ' ')
-    now=$(boot_setup "" | paste -sd ' ')
+    local before now dir pkgbase
+    before=$(boot_setup "$1")
+    now=$(boot_setup "")
     [ "$before" = "$now" ] ||
-        stop "The boot loader or the kernels were changed after this snapshot. Before: $before. Now: $now." \
-            "Change them back, restart to make sure that this works, then run this command again."
+        stop "The boot loader, the kernels or the boot partition were changed after this snapshot.\n  Before: $before\n  Now:    $now" \
+            "Change this back, restart to make sure that it works, then run this command again."
     ! grep -q 'subvolid=' /proc/cmdline ||
         stop "The kernel parameters contain subvolid=, which does not fit the restored system." \
             "Use subvol=/$ROOT_SUBVOL instead, restart, then run this command again."
 
     [ "$KERNEL_OUTSIDE" = true ] || return 0
-    # kernel-install puts kernels into a directory with this name
-    id=$(< /etc/machine-id)
     for dir in "" "$1"; do
-        if [ ! -x "$dir/usr/share/libalpm/scripts/mkinitcpio" ] || ! compgen -G "$dir/usr/lib/modules/*/vmlinuz" > /dev/null ||
-            [ -L "$dir/etc/pacman.d/hooks/90-mkinitcpio-install.hook" ] || [ -e "$dir/etc/kernel/install.conf" ] ||
-            [ -d "/boot/$id" ] || [ -d "/efi/$id" ] || [ -d "/boot/efi/$id" ]; then
-            stop "The kernel is not in the root subvolume and is not managed by mkinitcpio alone, so it cannot be rolled back." \
-                "You can copy single files from $1."
+        if [ ! -x "$dir/usr/share/libalpm/scripts/mkinitcpio" ] || ! compgen -G "$dir/usr/lib/modules/*/vmlinuz" > /dev/null; then
+            stop "The kernel is not in the root subvolume, and mkinitcpio is not there to install it." "You can copy single files from $1."
         fi
+    done
+    # Different if kernel-install or another tool puts the kernels somewhere else, or if they are signed
+    for pkgbase in /usr/lib/modules/*/pkgbase; do
+        cmp -s "${pkgbase%pkgbase}vmlinuz" "/boot/vmlinuz-$(< "$pkgbase")" ||
+            stop "/boot/vmlinuz-$(< "$pkgbase") is not the kernel that mkinitcpio installs, so it cannot be rolled back." \
+                "You can copy single files from $1."
     done
     [ "$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')" != 1 ] ||
         stop "Secure Boot is on, and the reinstalled kernel would not be signed." \
-            "Turn it off in the firmware settings, then run this command again."
+            "Turn it off in the firmware settings, then run this command again. Sign the kernel before you turn it on again. If Windows uses BitLocker, have its recovery key ready."
 }
 
 # Makes the restored root subvolume bootable. Can be repeated.
 # unshare: all mounts below disappear when this ends.
 finish_new_root() {
-    unshare -m bash -e -s "$ROOT_UUID" "$ROOT_SUBVOL" "$HOME_SUBVOL" "$KERNEL_OUTSIDE" <<'EOF'
+    unshare -m bash -e -s "$ROOT_UUID" "$ROOT_SUBVOL" "$KERNEL_OUTSIDE" <<'EOF'
 failed=0
 root_dev=$(stat -c %d /)
 mount -o "subvol=$2" "UUID=$1" /mnt
 
 # The restored subvolumes have new IDs, and a mount fails if subvolid= does not match subvol=
-sed -i -E -e '/subvol=/ { s/,subvolid=[0-9]+//; s/subvolid=[0-9]+,// }' \
-    -e "/subvol=/! s,^(\S+\s+/home/?\s.*)subvolid=[0-9]+,\1subvol=/$3," /mnt/etc/fstab
+sed -i -E '/subvol=/ { s/,subvolid=[0-9]+//; s/subvolid=[0-9]+,// }' /mnt/etc/fstab
 
 if [ "$(stat -c %d /boot/grub/ 2>/dev/null)" = "$root_dev" ]; then
     # grub-install updates these modules together with the GRUB program on the ESP or in the boot
@@ -123,7 +131,7 @@ if [ "$(stat -c %d /boot/grub/ 2>/dev/null)" = "$root_dev" ]; then
     for dir in /boot/grub/*-efi /boot/grub/*-pc; do
         if [ -d "$dir" ]; then cp -a "$dir/." "/mnt$dir"; fi
     done
-    [ "$4" = true ] || exit 0
+    [ "$3" = true ] || exit 0
 fi
 
 # Everything outside the root subvolume still belongs to the replaced system
@@ -134,7 +142,7 @@ for dir in boot efi boot/efi; do
     if mountpoint -q "/$dir"; then mount --rbind "/$dir" "/mnt/$dir"; fi
 done
 
-if [ "$4" = true ]; then
+if [ "$3" = true ]; then
     echo "Installing the kernel of the restored system..." || true
     # First remove the kernels that were installed after the snapshot, because /boot can be small.
     # Without modules they cannot boot the restored system. If /boot is in the root subvolume, they
@@ -163,7 +171,7 @@ ROOT_UUID=$(findmnt -no UUID /)
 ROOT_SUBVOL=$(subvol_of /)
 if [ "$(findmnt -no FSTYPE /)" = "overlay" ] || [[ "$ROOT_SUBVOL" =~ (^|/)[0-9]+/snapshot$ ]]; then
     stop "The computer is running a snapshot, not the normal system." \
-        "Restart it, choose the normal entry in the boot menu, then run this command again."
+        "Restart it, choose the normal entry in the boot menu, then run this command again. If the desktop does not start there, press Ctrl+Alt+F3, log in and run it there."
 fi
 
 # btrfs-assistant renames the replaced subvolume, and it stays mounted until the restart
@@ -171,6 +179,7 @@ REPLACED=false
 if [[ "$ROOT_SUBVOL" =~ ^(.+)_backup_[0-9]{4}- ]]; then
     REPLACED=true
     ROOT_SUBVOL="${BASH_REMATCH[1]}"
+    RESULT="The last rollback is still not finished. Do not restart the computer before this command has finished it."
 fi
 
 KERNEL_OUTSIDE=false
@@ -179,13 +188,15 @@ if [ "$(stat -c %d /boot/)" != "$(stat -c %d /)" ] || grep -qsE '^[^#]*_uki=' /e
 fi
 
 # 4. Find the Snapshots
+SNAPSHOT=""
 if [ "$REPLACED" = false ]; then
     IFS=, read -r ROOT_ID ROOT_DATE < <(find_snapshot root)
-    [ -n "$ROOT_ID" ] || stop "There is no snapshot '$TARGET_DESC' of /."
+    [ -n "$ROOT_ID" ] || stop "There is no snapshot '$TARGET_DESC' of /." "Run 'sudo snapper -c root list' to see the other snapshots."
+    SNAPSHOT="/.snapshots/$ROOT_ID/snapshot"
     if [ -z "$ROOT_SUBVOL" ] || [ -z "$(assistant_index "$ROOT_SUBVOL" "$ROOT_ID")" ]; then
-        stop "btrfs-assistant cannot restore snapshot $ROOT_ID of / with this subvolume layout."
+        stop "btrfs-assistant cannot restore snapshot $ROOT_ID of / with this subvolume layout." "You can copy single files from $SNAPSHOT."
     fi
-    check_bootable "/.snapshots/$ROOT_ID/snapshot"
+    check_bootable "$SNAPSHOT"
 fi
 
 HOME_ID=""
@@ -202,6 +213,10 @@ else
     if [ -z "$HOME_ID" ] || [ -z "$(assistant_index "$HOME_SUBVOL" "$HOME_ID")" ]; then
         HOME_ID=""
         HOME_STATE="keeps its current files, because it has no snapshot that can be restored"
+    elif awk '$2 == "/home" && $4 ~ /subvolid=/ && $4 !~ /subvol=/ { found = 1 } END { exit !found }' "$SNAPSHOT/etc/fstab"; then
+        # The restored system would still mount the current subvolume
+        HOME_ID=""
+        HOME_STATE="keeps its current files, because /etc/fstab mounts it with subvolid= and not with subvol="
     fi
 fi
 
@@ -219,7 +234,7 @@ if ! read -r -p "Roll back and reboot? [Y/n]: " answer; then
     stop "No input."
 fi
 if ! [[ "$answer" =~ ^[[:space:]]*([Yy]([Ee][Ss])?)?[[:space:]]*$ ]]; then
-    echo "Nothing was changed."
+    echo "$RESULT"
     exit 1
 fi
 
@@ -231,17 +246,15 @@ if [ "$REPLACED" = false ] && ! restore_snapshot / "$ROOT_SUBVOL" "$ROOT_ID"; th
     echo -e "${RED}Failed to restore /. Nothing was changed.${NC}"
     exit 1
 fi
-finish_new_root
-STATUS=$?
-
-while [ $STATUS -ne 0 ]; do
+until finish_new_root; do
     echo -e "${RED}/ was rolled back, but the restored system may not start. Do not restart the computer yet.${NC}"
     echo "Fix the problem shown above in another terminal. For example, free some space in /boot."
     echo "If there are only warnings of mkinitcpio and its images were created, you can answer n to continue without trying again."
     read -r -p "Try again? [Y/n]: " answer || exit 1
-    if [[ "$answer" =~ ^[[:space:]]*[Nn] ]]; then break; fi
-    finish_new_root
-    STATUS=$?
+    if [[ "$answer" =~ ^[[:space:]]*[Nn] ]]; then
+        PROBLEMS+=("The kernel or the boot menu of the restored system could not be installed without errors. It may not start.")
+        break
+    fi
 done
 
 # 7. Rollback Home
@@ -251,7 +264,7 @@ fi
 trap - INT HUP TERM
 
 # 8. Reboot
-echo -e "${GREEN}System rollback successful.${NC}"
+if [ ${#PROBLEMS[@]} -eq 0 ]; then echo -e "${GREEN}System rollback successful.${NC}"; fi
 echo "The previous state is in these subvolumes:"
 echo "  $(subvol_of /)"
 if [[ "$(subvol_of /home)" =~ _backup_[0-9]{4}- ]]; then echo "  $(subvol_of /home)"; fi

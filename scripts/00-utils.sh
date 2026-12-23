@@ -413,6 +413,17 @@ Defaults env_keep += "http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS
 EOF
 }
 
+# 用法: system_upgrade [一起安装的包或其他 pacman 参数...]
+# 刷新数据库并升级整个系统。失败时返回非零，不退出。
+# 升级内核时，pacman 先删掉 /boot 里的旧内核，写完全部的包以后才由钩子放回新内核、生成 initramfs。
+# 中途按 Ctrl+C 会跳过或杀掉这些钩子，再升级一次也不会补做，重启后就进不了系统。
+# 所以先只下载，这时可以随时中断；写入时用 setsid 让 pacman 收不到 Ctrl+C，写完以后脚本才停下。
+system_upgrade() {
+    exe pacman -Syuw --noconfirm --needed "$@" || return
+    log "Upgrading the system. If you press Ctrl+C now, the installer stops when the upgrade is finished."
+    exe setsid -w pacman -Su --noconfirm --needed "$@"
+}
+
 # 用法: wait_for_pacman
 # 按 Ctrl+C 之后，yay 立即退出，但 pacman 要写完当前的包才停，这期间一直占着数据库锁。
 # 等它结束，最多 5 分钟。没有 pacman 在运行时，锁是以前残留的，不等，也不替用户删除。
