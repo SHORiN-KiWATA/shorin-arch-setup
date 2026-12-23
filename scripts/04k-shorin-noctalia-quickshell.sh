@@ -56,11 +56,11 @@ install_desktop_pkgs nautilus nautilus-open-any-terminal thunar thunar-archive-p
     tumbler ffmpegthumbnailer poppler-glib webp-pixbuf-loader libgsf icoextract python-pillow
 # 创建模板文件
 as_user mkdir -p "$HOME_DIR/Templates"
-as_user touch "$HOME_DIR/Templates/new" "$HOME_DIR/Templates/new.sh"
-if ! grep -q '^#!' "$HOME_DIR/Templates/new.sh"; then
-    as_user bash -c "echo '#!/usr/bin/env bash' >> '$HOME_DIR/Templates/new.sh'"
+as_user touch "$HOME_DIR/Templates/new"
+# 只在不存在时创建，重复运行时不改动用户的模板
+if [ ! -e "$HOME_DIR/Templates/new.sh" ]; then
+    echo '#!/usr/bin/env bash' | as_user tee "$HOME_DIR/Templates/new.sh" >/dev/null
 fi
-chown -R "$TARGET_USER:" "$HOME_DIR/Templates"
 # Nautilus 配置
 log "Applying Nautilus bugfixes and bookmarks..."
 configure_nautilus_user
