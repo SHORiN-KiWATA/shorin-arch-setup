@@ -515,9 +515,13 @@ run_hide_desktop_file() {
     
     # 用一个 for 循环搞定所有调用
     for app in "${apps_to_hide[@]}"; do
-        # 「文件」和「设置」是 GNOME 自己的主力程序，在 GNOME 上不隐藏
+        # 「文件」和「设置」是 GNOME 自己的主力程序，在 GNOME 上不隐藏。以前装过别的桌面时，那时隐藏的要恢复
         case "$DESKTOP_ENV $app" in
-            "gnome org.gnome.Nautilus.desktop"|"gnome org.gnome.Settings.desktop") continue ;;
+            "gnome org.gnome.Nautilus.desktop"|"gnome org.gnome.Settings.desktop")
+                if [ -f "$HOME_DIR/.local/share/applications/$app" ]; then
+                    sed -i '/^NoDisplay=true$/d' "$HOME_DIR/.local/share/applications/$app"
+                fi
+                continue ;;
         esac
         hide_desktop_file "/usr/share/applications/$app"
     done
