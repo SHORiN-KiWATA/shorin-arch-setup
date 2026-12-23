@@ -47,19 +47,7 @@ if ! as_user "$AUR_HELPER" -S --noconfirm --needed $PRE_PKGS; then
     critical_failure_handler "Failed to install pre-requisites: $PRE_PKGS"
 fi
 
-
-
-# --- 在安装发生【之前】动态提取依赖写入 VERIFY_LIST ---
-log "Fetching dependency list from AUR for verification..."
 echo "$CORE_PKG" >> "$VERIFY_LIST"
-
-if as_user "$AUR_HELPER" -Si "$CORE_PKG" &>/dev/null; then
-    as_user "$AUR_HELPER" -Si "$CORE_PKG" | grep "^Depends On" | cut -d':' -f2- | tr -s ' ' '\n' | sed -e 's/[<>=].*//g' -e '/^$/d' -e '/None/d' >> "$VERIFY_LIST"
-    log "Dependencies added to $VERIFY_LIST."
-else
-    warn "Could not fetch remote dependency info for $CORE_PKG. Skipping verify list append."
-fi
-# --------------------------------------------------------
 
 # 1. 委托 AUR 助手安装大包
 log "Installing $CORE_PKG and all its dependencies via AUR..."

@@ -77,15 +77,7 @@ fi
 section "Shorin DMS" "Installing Core Environment"
 CORE_PKG="shorin-dux-niri-git"
 
-log "Fetching dependency list from AUR for verification..."
 echo "$CORE_PKG" >> "$VERIFY_LIST"
-# 使用 -Si 查询远程信息，提前写入清单 (剥离版本号 <>=)
-if as_user "$AUR_HELPER" -Si "$CORE_PKG" &>/dev/null; then
-    as_user "$AUR_HELPER" -Si "$CORE_PKG" | grep "^Depends On" | cut -d':' -f2- | tr -s ' ' '\n' | sed -e 's/[<>=].*//g' -e '/^$/d' -e '/None/d' >> "$VERIFY_LIST"
-    log "Dependencies added to $VERIFY_LIST."
-else
-    warn "Could not fetch remote dependency info for $CORE_PKG. Skipping verify list append."
-fi
 
 log "Installing $CORE_PKG environment via AUR..."
 if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$CORE_PKG"; then
