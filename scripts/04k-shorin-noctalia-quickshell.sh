@@ -42,10 +42,10 @@ disable_panel_services
 # --- Dotfiles & Wallpapers ---
 section "Shorin Noctalia" "Dotfiles & Wallpapers"
 log "Deploying user dotfiles..."
-force_copy "$PARENT_DIR/noctalia-dotfiles/." "$HOME_DIR" || exit 1
+force_copy "$PARENT_DIR/noctalia-dotfiles/." "$HOME_DIR"
 
 log "Deploying wallpapers..."
-force_copy "$PARENT_DIR/resources/Wallpapers/." "$HOME_DIR/Pictures/Wallpapers" || exit 1
+force_copy "$PARENT_DIR/resources/Wallpapers/." "$HOME_DIR/Pictures/Wallpapers"
 
 
 # --- File Manager & Terminal Setup ---
