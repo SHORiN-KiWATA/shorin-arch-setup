@@ -60,7 +60,7 @@ cleanup() {
         exe as_user mv -T "$NIRI_BACKUP_DIR/niri" "$NIRI_CONFIG_DIR"
         rm -f "$NIRI_WANTS_DIR/inir.service"
         if [[ -n "$DMS_SERVICE" ]]; then
-            exe as_user ln -s "$DMS_SERVICE" "$NIRI_WANTS_DIR/dms.service"
+            exe as_user ln -sf "$DMS_SERVICE" "$NIRI_WANTS_DIR/dms.service"
         fi
     fi
 }
@@ -92,7 +92,6 @@ NIRI_CONFIG_DIR="$HOME_DIR/.config/niri"
 NIRI_WANTS_DIR="$HOME_DIR/.config/systemd/user/niri.service.wants"
 if ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CONFIG_DIR/config.kdl"; then
     DMS_SERVICE=$(readlink "$NIRI_WANTS_DIR/dms.service")
-    disable_panel_services
     if [[ -e "$NIRI_CONFIG_DIR" ]]; then
         NIRI_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config"
         if ! { as_user mkdir -p "$NIRI_BACKUP_DIR" && as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/"; }; then
@@ -102,6 +101,8 @@ if ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CON
         fi
         log "Your previous niri config was moved to $NIRI_BACKUP_DIR/niri"
     fi
+    # 移走之后才停用，这样移动失败时，原来的面板还在
+    disable_panel_services
 fi
 
 # setup 只有连得上用户的 systemd 时才安装 inir.service，所以先启动它，并把地址传给安装器。
