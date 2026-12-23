@@ -74,19 +74,17 @@ section "Shorin Noctalia" "Terminal Utilities"
 log "Installing terminal utilities..."
 install_desktop_pkgs xdg-terminal-exec fish starship zoxide eza bat yazi cava imv fuzzel libnotify wl-clipboard \
     ttf-googlesanscode-nerd ttf-maplemono-nf-cn jq imagemagick slurp gpu-screen-recorder shorin-screenrec-menu-git \
-    shorin-contrib-git shorin-proton-wrapper-git litemiyu-bin opencode linuxqq-wayland-fix
-
-# 可有可无的软件，装不上时只警告：终端图片预览、GTK 外观设置、录屏菜单的两个备用后端
-mapfile -t OPTIONAL_PKGS < <(pacman -T timg nwg-look wf-recorder wl-screenrec-git)
-if [ ${#OPTIONAL_PKGS[@]} -gt 0 ] &&
-    ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${OPTIONAL_PKGS[@]}"; then
-    warn "Some optional packages could not be installed: ${OPTIONAL_PKGS[*]}"
-fi
+    shorin-contrib-git
+# timg 是终端图片预览，nwg-look 设置 GTK 外观，wf-recorder 和 wl-screenrec-git 是录屏菜单的备用后端
+install_optional_pkgs shorin-proton-wrapper-git litemiyu-bin opencode linuxqq-wayland-fix \
+    timg nwg-look wf-recorder wl-screenrec-git
 
 # shorin-contrib
 log "Linking shorin-contrib..."
 as_user shorin link || exit 1
-as_user litemiyu shellhook install --shell fish --replace
+if command -v litemiyu &>/dev/null; then
+    as_user litemiyu shellhook install --shell fish --replace
+fi
 # 默认终端处理
 log "Configuring default terminal..."
 sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
@@ -100,7 +98,7 @@ section "Shorin Noctalia" "Flatpak & Theme Integration"
 
 if command -v flatpak &>/dev/null; then
     log "Configuring Flatpak overrides and themes..."
-    install_desktop_pkgs bazaar
+    install_optional_pkgs bazaar
     as_user flatpak override --user --filesystem=xdg-data/themes
     as_user flatpak override --user --filesystem="$HOME_DIR/.themes"
     as_user flatpak override --user --filesystem=xdg-config/gtk-4.0
