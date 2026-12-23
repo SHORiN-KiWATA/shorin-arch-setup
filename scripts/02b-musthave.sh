@@ -25,6 +25,15 @@ chmod 440 "$SUDO_TEMP_FILE"
 cleanup_sudo() { rm -f "$SUDO_TEMP_FILE"; }
 trap cleanup_sudo EXIT
 
+# 装不上就停下来。重新运行时本模块会从头再来，已经装好的会跳过
+install_pkgs() {
+    if ! exe pacman -S --noconfirm --needed "$@"; then
+        error "Failed to install: $*"
+        warn "If pacman reports a package conflict above, remove the old package first. Then run the installer again."
+        exit 1
+    fi
+}
+
 # ------------------------------------------------------------------------------
 # 1. Btrfs Assistants & GRUB Snapshot Integration
 # ------------------------------------------------------------------------------
@@ -34,12 +43,12 @@ ROOT_FSTYPE=$(findmnt -n -o FSTYPE /)
 if [ "$ROOT_FSTYPE" == "btrfs" ]; then
     log "Btrfs detected. Installing advanced snapshot management tools..."
     
-    exe pacman -S --noconfirm --needed btrfs-assistant xorg-xhost less
+    install_pkgs btrfs-assistant xorg-xhost less
     success "Btrfs helper tools installed."
     
     if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
         log "Integrating snapshots into GRUB menu..."
-        exe pacman -S --noconfirm --needed grub-btrfs inotify-tools
+        install_pkgs grub-btrfs inotify-tools
         
         # 开启监听服务并重新生成菜单（这次菜单里就会多出 Snapshots 选项了！）
         exe systemctl enable --now grub-btrfsd
@@ -57,10 +66,10 @@ fi
 section "Step 2/8" "Audio & Video"
 
 log "Installing firmware..."
-exe pacman -S --noconfirm --needed sof-firmware alsa-ucm-conf alsa-firmware
+install_pkgs sof-firmware alsa-ucm-conf alsa-firmware
 
 log "Installing Pipewire stack..."
-exe pacman -S --noconfirm --needed pipewire lib32-pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack rtkit
+install_pkgs pipewire lib32-pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack rtkit
 
 exe systemctl --global enable pipewire pipewire-pulse wireplumber
 success "Audio setup complete."
@@ -82,7 +91,7 @@ section "Step 4/8" "Bluetooth"
 
 # Ensure detection tools are present
 log "Detecting Bluetooth hardware..."
-exe pacman -S --noconfirm --needed usbutils pciutils
+install_pkgs usbutils pciutils
 
 BT_FOUND=false
 
@@ -97,7 +106,7 @@ if [ "$BT_FOUND" = true ]; then
     info_kv "Hardware" "Detected"
     
     log "Installing Bluez "
-    exe pacman -S --noconfirm --needed bluez bluetui
+    install_pkgs bluez bluetui
     
     exe systemctl enable --now bluetooth
     success "Bluetooth service enabled."
@@ -111,23 +120,29 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 5/8" "Power Management"
 
-exe pacman -S --noconfirm --needed power-profiles-daemon
-exe systemctl enable --now power-profiles-daemon
-success "Power profiles daemon enabled."
+# 用户可能已经在用 tuned-ppd，它和这个包冲突，这时保留用户的选择
+if exe pacman -S --noconfirm --needed power-profiles-daemon; then
+    exe systemctl enable --now power-profiles-daemon
+    success "Power profiles daemon enabled."
+else
+    warn "power-profiles-daemon was not installed. The current power management stays."
+fi
 
 # ------------------------------------------------------------------------------
 # 6. Fastfetch
 # ------------------------------------------------------------------------------
-section "Step 6/8" "Usefull Tools"
+section "Step 6/8" "Useful Tools"
 
-exe pacman -S --noconfirm --needed fastfetch gdu btop cmatrix lolcat sl
+if exe pacman -S --noconfirm --needed fastfetch gdu btop cmatrix lolcat sl; then
+    success "Useful tools installed."
+else
+    warn "Some useful tools could not be installed."
+fi
 
 if lscpu | grep -qi "AMD"; then
     log "AMD CPU detected. Installing AMD-specific dependencies for btop ..."
     exe pacman -S --noconfirm --needed rocm-smi-lib
 fi
-
-success "Useful tools installed."
 
 # ------------------------------------------------------------------------------
 # 7. Pacman UI
@@ -153,7 +168,7 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 8/8" "Flatpak"
 
-exe pacman -S --noconfirm --needed flatpak
+install_pkgs flatpak
 exe flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
 if [ "$CN_MIRROR" == "1" ]; then
