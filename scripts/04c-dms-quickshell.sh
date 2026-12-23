@@ -169,7 +169,6 @@ section "Config" "Dispaly Manager"
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
-    warn "You will need to start your session manually from the TTY."
 else
     setup_ly
 fi
