@@ -27,7 +27,7 @@ create_checkpoint() {
     
     # 0. 检查 snapper 是否安装
     if ! command -v snapper &>/dev/null; then
-        warn "Snapper tool not found. Skipping snapshot creation."
+        log "Snapper tool not found. Skipping snapshot creation."
         return
     fi
 
@@ -40,11 +40,14 @@ create_checkpoint() {
         else
             log "Creating safety checkpoint on [root]..."
             # 使用 --type single 表示这是一个独立的存档点
-            snapper -c root create --description "$MARKER"
+            if ! exe snapper -c root create --description "$MARKER"; then
+                error "Failed to create the root snapshot."
+                exit 1
+            fi
             success "Root snapshot created."
         fi
     else
-        warn "Snapper 'root' config not configured. Skipping root snapshot."
+        log "Snapper 'root' config not configured. Skipping root snapshot."
     fi
 
     # 2. Home 分区快照 (如果存在 home 配置)
@@ -53,8 +56,11 @@ create_checkpoint() {
             log "Snapshot '$MARKER' already exists on [home]."
         else
             log "Creating safety checkpoint on [home]..."
-            snapper -c home create --description "$MARKER"
-            success "Home snapshot created."
+            if exe snapper -c home create --description "$MARKER"; then
+                success "Home snapshot created."
+            else
+                warn "Failed to create the home snapshot. shorin-de-undochange will not restore /home."
+            fi
         fi
     fi
 }
@@ -74,14 +80,4 @@ fi
 log "Preparing to create restore point..."
 create_checkpoint
 
-HYRPLAND_AUTOSTART="$HOME_DIR/.config/systemd/user/hyprland-autostart.service"
-NIRI_AUTOSTART="$HOME_DIR/.config/systemd/user/niri-autostart.service"
-if [ -f "$HYPRLAND_AUTOSTART" ]; then
-    log "Removing existing Hyprland autostart service..."
-    rm -f "$HYPRLAND_AUTOSTART"
-fi
-if [ -f "$NIRI_AUTOSTART" ]; then
-    log "Removing existing Niri autostart service..."
-    rm -f "$NIRI_AUTOSTART"
-fi
 log "Module 03c completed."

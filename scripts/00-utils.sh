@@ -42,6 +42,11 @@ check_root() {
 }
 check_root
 
+# Ctrl+C 时以 130 退出，install.sh 靠这个退出码判断是用户中断。
+# 没有这一行时，只要正在运行的命令自己处理了 SIGINT 再退出，bash 就会接着执行后面的步骤。
+# 模块自己的清理函数只绑 EXIT（trap cleanup_sudo EXIT）：绑上 INT 会覆盖这一行，清理完又继续执行。
+trap 'exit 130' INT
+
 # ==============================================================================
 # detect_target_user - 识别目标用户 (支持 1-based 序号、回车默认、及新建用户)
 # ==============================================================================
@@ -125,7 +130,7 @@ detect_target_user() {
                 TARGET_USER="${HUMAN_USERS[$((idx - 1))]}"
                 break
             else
-                warn "Invalid selection. Please enter a valid number."
+                log "Invalid selection. Please enter a valid number."
             fi
         done
     else
@@ -149,7 +154,7 @@ detect_target_user() {
                 TARGET_USER="$NEW_USER"
                 break
             else
-                warn "Invalid username format. Use lowercase letters, numbers, '-' or '_'."
+                log "Invalid username format. Use lowercase letters, numbers, '-' or '_'."
             fi
         done
     fi
@@ -277,7 +282,7 @@ select_flathub_mirror() {
     local names=(
         "SJTU (Shanghai Jiao Tong)"
         "USTC (Univ of Sci & Tech of China)"
-        "FlatHub Offical"
+        "Flathub Official"
     )
     
     local urls=(
@@ -386,8 +391,66 @@ select_flathub_mirror() {
     fi
 }
 
+# runuser 会保留 root 的环境变量。以 root 登录 TTY 时这两个变量指向 /run/user/0，目标用户打不开，
+# gsettings、systemctl --user 会失败，所以去掉。
 as_user() {
-    runuser -u "$TARGET_USER" -- "$@"
+    runuser -u "$TARGET_USER" -- env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS "$@"
+}
+
+# 临时允许目标用户免密使用 sudo，yay 和 makepkg 需要。脚本退出时自动撤销，断电等来不及撤销的情况
+# 由 NOTAFTER 兜底，一天后规则失效。先调用 detect_target_user。
+# !use_pty：sudo 默认把命令放进单独的伪终端，按 Ctrl+C 时只有这个命令收到，脚本不知道用户要中断。
+# chwd 会用 sudo 运行 paru 或 yay。
+# 需要另加规则的脚本，可以在调用之后追加到 "$SUDO_TEMP_FILE"。
+grant_temp_sudo() {
+    SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
+    trap 'rm -f "$SUDO_TEMP_FILE"' EXIT
+    install -m 440 /dev/stdin "$SUDO_TEMP_FILE" <<EOF
+$TARGET_USER ALL=(ALL) NOTAFTER=$(date -u -d '+1 day' +%Y%m%d%H%M%SZ) NOPASSWD: ALL
+Defaults!/usr/bin/pacman,/usr/bin/paru,/usr/bin/yay !use_pty
+EOF
+}
+
+# 用法: wait_for_pacman
+# 按 Ctrl+C 之后，yay 立即退出，但 pacman 要写完当前的包才停，这期间一直占着数据库锁。
+# 等它结束，最多 5 分钟。没有 pacman 在运行时，锁是以前残留的，不等，也不替用户删除。
+wait_for_pacman() {
+    local i
+    for (( i = 0; i < 300; i++ )); do
+        [ -e /var/lib/pacman/db.lck ] && pgrep -x pacman >/dev/null || return 0
+        [ "$i" -eq 0 ] && log "Waiting for pacman to finish the current package..."
+        sleep 1
+    done
+    warn "pacman is still running after 5 minutes. The next steps may fail."
+}
+
+# 用法: install_desktop_pkgs 包...
+# 给桌面脚本用：记入核对清单（05-verify-desktop.sh 会读），只安装还没有满足的，失败就退出。
+# 用 pacman -T 判断，因为用户可能装着提供同一个名字的其他版本，例如 niri 的分支版，再装官方版会冲突。
+VERIFY_LIST="/tmp/shorin_install_verify.list"
+install_desktop_pkgs() {
+    echo "$*" >> "$VERIFY_LIST"
+    local missing
+    mapfile -t missing < <(pacman -T "$@")
+    if [ ${#missing[@]} -gt 0 ] &&
+        ! exe as_user yay -S --noconfirm --ask 4 --needed --answerdiff=None --answerclean=None "${missing[@]}"; then
+        error "Package installation failed. Fix the problem above, then run the installer again."
+        exit 1
+    fi
+}
+
+# 用法: disable_panel_services
+# 给 niri 桌面脚本用，在开头调用。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
+# 配置不会让它们停下，新桌面会同时出现两个面板。
+disable_panel_services() {
+    local unit
+    for unit in inir.service dms.service; do
+        unit="$HOME_DIR/.config/systemd/user/niri.service.wants/$unit"
+        if [ -L "$unit" ]; then
+            log "Disabling the panel of the previous desktop: $(basename "$unit")"
+            exe rm -f "$unit"
+        fi
+    done
 }
 
 
@@ -397,15 +460,13 @@ hide_desktop_file() {
     local user_dir="$HOME_DIR/.local/share/applications"
     local target_file="$user_dir/$filename"
     
-    mkdir -p "$user_dir"
+    as_user mkdir -p "$user_dir"
     
     if [[ -f "$source_file" ]]; then
-        cp -fv "$source_file" "$target_file"
-        if grep -q "^NoDisplay=" "$target_file"; then
-            sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$target_file"
-        else
-            echo "NoDisplay=true" >> "$target_file"
-        fi
+        # 用户自己改过的 .desktop 保留，只在里面加 NoDisplay
+        [[ -e "$target_file" ]] || cp -v "$source_file" "$target_file"
+        # 必须写在 [Desktop Entry] 段里。加到文件末尾时，有 [Desktop Action …] 段的文件会不生效
+        sed -i -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$target_file"
         chown "$TARGET_USER:" "$target_file"
     fi
 }
@@ -454,6 +515,10 @@ run_hide_desktop_file() {
     
     # 用一个 for 循环搞定所有调用
     for app in "${apps_to_hide[@]}"; do
+        # 「文件」和「设置」是 GNOME 自己的主力程序，在 GNOME 上不隐藏
+        case "$DESKTOP_ENV $app" in
+            "gnome org.gnome.Nautilus.desktop"|"gnome org.gnome.Settings.desktop") continue ;;
+        esac
         hide_desktop_file "/usr/share/applications/$app"
     done
     chown -R "$TARGET_USER:" "$HOME_DIR/.local/share/applications"
@@ -461,80 +526,65 @@ run_hide_desktop_file() {
     echo "图标隐藏完成！"
 }
 
+# 双显卡且有 NVIDIA 时，让 GTK4 软件用 OpenGL 渲染。
+# GTK4 默认用 Vulkan，并且选枚举到的第一个设备，双显卡笔记本上通常是 NVIDIA：
+# 每次打开 Nautilus 等软件都要先唤醒独显，启动很慢（gitlab.gnome.org/GNOME/gtk/-/issues/6689）。
+# environment.d 由 systemd 用户实例读取。Nautilus 由 D-Bus 启动，不看 .desktop 里的 Exec，所以写在这里。
 configure_nautilus_user() {
-    local sys_file="/usr/share/applications/org.gnome.Nautilus.desktop"
-    local user_dir="$HOME_DIR/.local/share/applications"
-    local user_file="$user_dir/org.gnome.Nautilus.desktop"
+    local env_conf_dir="$HOME_DIR/.config/environment.d"
+    local gpus
+    gpus=$(lspci -d ::03xx)
     
-    # 1. 检查系统文件是否存在
-    if [ -f "$sys_file" ]; then
-        
-        local need_modify=0
-        local env_vars="env"
-        
-        # --- 逻辑 2: 双显卡 NVIDIA 检测 (GSK 渲染修复) ---
-        local gpu_count=$(lspci | grep -E -i "vga|3d" | wc -l)
-        local has_nvidia=$(lspci | grep -E -i "nvidia" | wc -l)
-        
-        if [ "$gpu_count" -gt 1 ] && [ "$has_nvidia" -gt 0 ]; then
-            # 叠加 GSK 渲染变量
-            env_vars="$env_vars GSK_RENDERER=gl"
-            need_modify=1
-            log "检测到双显卡 NVIDIA，准备注入 GSK_RENDERER=gl"
-            
-            # 额外操作: 创建 gsk.conf
-            local env_conf_dir="$HOME_DIR/.config/environment.d"
-            if [ ! -f "$env_conf_dir/gsk.conf" ]; then
-                mkdir -p "$env_conf_dir"
-                echo "GSK_RENDERER=gl" > "$env_conf_dir/gsk.conf"
-                # 修复权限
-                if [ -n "$TARGET_USER" ]; then
-                    chown -R "$TARGET_USER" "$env_conf_dir"
-                fi
-                log "已添加用户级环境变量配置: $env_conf_dir/gsk.conf"
-            fi
-        fi
-        
-        # --- 3. 执行修改 (如果命中了任意一个逻辑) ---
-        if [ "$need_modify" -eq 1 ]; then
-            
-            # 准备目录并复制
-            mkdir -p "$user_dir"
-            cp "$sys_file" "$user_file"
-            
-            # 修复所有者
-            if [ -n "$TARGET_USER" ]; then
-                chown "$TARGET_USER" "$user_file"
-            fi
-            
-            # 修改 Desktop 文件
-            # env_vars 此时可能是:
-            # - "env" (无附加变量)
-            # - "env GSK_RENDERER=gl" (仅双显卡)
-            sed -i "s|^Exec=|Exec=$env_vars |" "$user_file"
-            
-            log "已生成 Nautilus 用户配置: $user_file (参数: $env_vars)"
-            
-        fi
+    if [ "$(wc -l <<<"$gpus")" -gt 1 ] && grep -qi nvidia <<<"$gpus" && [ ! -f "$env_conf_dir/gsk.conf" ]; then
+        as_user mkdir -p "$env_conf_dir"
+        echo "GSK_RENDERER=gl" | as_user tee "$env_conf_dir/gsk.conf" >/dev/null
+        log "检测到双显卡 NVIDIA，已写入 $env_conf_dir/gsk.conf (GSK_RENDERER=gl)"
     fi
 }
 
+# force_copy - 以目标用户的身份复制文件，覆盖同名的文件
+# 使用方法: force_copy 文件 目标目录
+#           force_copy 目录/. 目标目录     （目录写不写 /. 都一样，复制的是里面的内容）
+# 会被换掉的文件先备份到家目录下的 shorin-backup-日期_时间，里面保持相对家目录的路径。
+# 备份失败时直接退出脚本，这时还没有覆盖任何文件；复制失败时返回非零。
 force_copy() {
     local src="$1"
-    local target_dir="$2"
+    local target_dir="${2%/}"
     
     if [[ -z "$src" || -z "$target_dir" ]]; then
         warn "force_copy: Missing arguments"
         return 1
     fi
     
-    if [[ -d "${src%/}" ]]; then
-        (cd "$src" && find . -type d) | while read -r d; do
-            as_user rm -f "$target_dir/$d" 2>/dev/null
-        done
+    # rsync 的源目录以 / 结尾时，复制的是里面的内容
+    [[ -d "$src" ]] && src="${src%/.}/"
+    
+    local changed backup_dir backup_to
+    backup_dir="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)"
+    backup_to="$backup_dir${target_dir#"$HOME_DIR"}/"
+    
+    # -K：家目录里指向目录的软链接（例如 ~/.config 放在另一块盘上）保留，写进它指向的目录。
+    # rsync 3.5 起要加 --insecure-links，-K 才能写进去。这里以用户自己的身份运行，不会越权。
+    # 会被换掉的：内容不同的文件，还有挡在目录位置上的文件或失效的软链接（rsync 输出时以 / 结尾）。
+    # 其他 locale 下 rsync 会把中文文件名转义，所以指定 C.UTF-8。
+    if ! changed=$(as_user env LC_ALL=C.UTF-8 rsync -8rlcKn --insecure-links --mkpath --existing --out-format=%n "$src" "$target_dir/"); then
+        error "Failed to compare $src with $target_dir."
+        exit 1
     fi
     
-    exe as_user cp -rf "$src" "$target_dir"
+    if [[ -n "$changed" ]]; then
+        # 先全部原样备份，再把指向文件的软链接换成文件的内容（-L）。失效的软链接没有内容，保持原样。
+        if ! { as_user mkdir -p "$backup_to" &&
+            sed 's,/$,,' <<< "$changed" | as_user rsync -lpt --files-from=- "$target_dir/" "$backup_to" &&
+            sed '/\/$/d' <<< "$changed" | as_user rsync -Lpt --ignore-missing-args --files-from=- "$target_dir/" "$backup_to"; }; then
+            error "Failed to back up your files to $backup_dir. Nothing was overwritten."
+            exit 1
+        fi
+        log "Your previous files were saved to $backup_dir"
+    fi
+    
+    # 目标是指向文件的软链接时，rsync 把链接换成新文件，不改它指向的文件
+    exe as_user rsync -rlcK --insecure-links --mkpath "$src" "$target_dir/"
 }
 
 
@@ -544,23 +594,22 @@ force_copy() {
 # 使用方法: check_dm_conflict
 # 结果: 设置全局变量 $SKIP_DM (true/false)
 check_dm_conflict() {
-    local KNOWN_DMS=(
-        "lemurs" "ly"
-        "gdm" "lightdm" "lxdm" "plasma-login-manager" "sddm"
-        "greetd"
-    )
     export SKIP_DM=false
     local DM_FOUND=""
+    local unit
     
-    for dm in "${KNOWN_DMS[@]}"; do
-        if pacman -Q "$dm" &>/dev/null; then
-            DM_FOUND="$dm"
+    # 看有没有启用，不看有没有安装：上次安装在启用之前失败时，包已经装上，但登录界面并没有配置好。
+    # gdm、sddm、lightdm、lxdm、plasmalogin、greetd、lemurs 启用后都有 display-manager.service 这个别名；
+    # ly 是 ly@tty1.service 这样的实例，没有别名，单独看。
+    for unit in /etc/systemd/system/display-manager.service /etc/systemd/system/*.wants/ly*@*.service; do
+        if [ -e "$unit" ]; then
+            DM_FOUND=$(basename "$(readlink "$unit")" .service)
             break
         fi
     done
     
     if [ -n "$DM_FOUND" ]; then
-        info_kv "Conflict" "${H_RED}$DM_FOUND${NC}"
+        info_kv "Login Screen" "${DM_FOUND%@}" "(already enabled, keeping it)"
         export SKIP_DM=true
     else
         
@@ -568,6 +617,7 @@ check_dm_conflict() {
             
             if [[ "$choice" =~ ^[[:space:]]*[Nn](o|O)?[[:space:]]*$ ]]; then
                 export SKIP_DM=true
+                log "No login screen will be set up. After the reboot, log in on the TTY and start the desktop from there."
             else
                 export SKIP_DM=false
             fi
@@ -580,15 +630,44 @@ check_dm_conflict() {
 }
 
 # ==============================================================================
+# hide_unstartable_sessions - 从登录界面去掉启动不了的会话
+#
+# 会话文件用 TryExec 声明它需要的程序，没装就不应该显示，但 ly 不看这一项。
+# 例如 hyprland 包自带的 hyprland-uwsm.desktop 需要 uwsm，没有装也会列出来。
+# ly 第一次启动时选中读目录读到的最后一个会话，顺序由文件系统决定，有可能正好选中它。
+# 写进 NoExtract 是因为只删文件的话，下次更新那个包时它又会回来。
+# ==============================================================================
+hide_unstartable_sessions() {
+    local file try_exec
+    for file in /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop; do
+        [ -f "$file" ] || continue
+        try_exec=$(sed -n 's/^TryExec=//p' "$file" | head -n 1)
+        if [ -n "$try_exec" ] && ! command -v "$try_exec" >/dev/null; then
+            log "Hiding login session $(basename "$file" .desktop): it needs $try_exec, which is not installed."
+            exe sed -i "/^\[options\]/a # Login session hidden by shorin-arch-setup because $try_exec was missing. To restore it, delete these two lines and reinstall its package.\nNoExtract = ${file#/}" /etc/pacman.conf
+            exe rm -f "$file"
+        fi
+    done
+}
+
+# ==============================================================================
 # setup_ly - 安装并配置 ly 显示管理器
 # ==============================================================================
 setup_ly() {
     log "Installing ly display manager..."
-    exe pacman -S --noconfirm --needed ly
+    if ! exe pacman -S --noconfirm --needed ly; then
+        error "Failed to install the ly display manager."
+        exit 1
+    fi
+
+    hide_unstartable_sessions
 
     # 启用服务
     log "Enabling ly service..."
-    systemctl enable ly@tty1
+    if ! exe systemctl enable ly@tty1; then
+        error "Failed to enable the ly display manager."
+        exit 1
+    fi
 
     success "ly display manager has been successfully configured!"
 }
