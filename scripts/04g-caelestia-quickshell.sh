@@ -73,24 +73,21 @@ replace_conflicting_pkg adw-gtk-theme adw-gtk-theme --assume-installed adw-gtk-t
 log "Installing the Caelestia CLI..."
 install_desktop_pkgs caelestia-cli
 
-# Caelestia backs up ~/.config to ~/.config.bak before overwriting files in it, but skips the backup
-# if there already is one. The next CLI version writes ~/caelestia-backup.tar.zst instead and stops
-# with an error if it exists. So move backups from earlier runs out of the way.
 BACKUP_TIME=$(date +%Y-%m-%d_%H-%M-%S)
-keep_old_backup() {
-    [[ -e "$1" || -L "$1" ]] || return 0
-    if ! as_user mv -T "$1" "$2"; then
-        error "Failed to rename $1. Your configs were not changed."
+# The next version of the CLI writes this backup and stops with an error if there already is one.
+OLD_BACKUP="$HOME_DIR/caelestia-backup.tar.zst"
+if [[ -e "$OLD_BACKUP" ]]; then
+    if ! as_user mv -T "$OLD_BACKUP" "$HOME_DIR/caelestia-backup-$BACKUP_TIME.tar.zst"; then
+        error "Failed to rename $OLD_BACKUP. Your configs were not changed."
         exit 1
     fi
-    log "Renamed the earlier backup $1 to $2"
-}
-keep_old_backup "$HOME_DIR/.config.bak" "$HOME_DIR/.config.bak-$BACKUP_TIME"
-keep_old_backup "$HOME_DIR/caelestia-backup.tar.zst" "$HOME_DIR/caelestia-backup-$BACKUP_TIME.tar.zst"
+    log "Renamed the earlier backup $OLD_BACKUP to caelestia-backup-$BACKUP_TIME.tar.zst"
+fi
 
-# Caelestia replaces the configs below after all packages are installed. If it stops halfway, a Hyprland desktop
-# from before would be left with a mix of old and new files in ~/.config/hypr. So keep a copy to put back. The
-# backup in ~/.config.bak can't be used for that: it is incomplete if Caelestia stopped while writing it.
+# Caelestia replaces the configs below after all packages are installed, or rewrites them for its colour theme.
+# If it stops halfway, a Hyprland desktop from before would be left with a mix of old and new files in
+# ~/.config/hypr. So keep a copy to put back. The copy of ~/.config that Caelestia makes in ~/.config.bak can't be
+# used for that: it is incomplete if Caelestia stopped while writing it, and it is only made once.
 CONFIG_BACKUP="$HOME_DIR/shorin-backup-$BACKUP_TIME/.config"
 RESTORE_CONFIGS=false
 # grant_temp_sudo sets an EXIT trap too, so this one also has to revoke the passwordless sudo.
@@ -104,7 +101,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for name in hypr fish foot fastfetch btop micro Thunar starship.toml; do
+for name in hypr fish foot fastfetch btop micro Thunar starship.toml \
+    gtk-3.0 gtk-4.0 fuzzel htop nvtop cava qtengine; do
     [[ -e "$HOME_DIR/.config/$name" ]] || continue
     if ! as_user mkdir -p "$CONFIG_BACKUP" || ! as_user cp -a "$HOME_DIR/.config/$name" "$CONFIG_BACKUP/"; then
         error "Failed to back up ~/.config/$name. Your configs were not changed."
