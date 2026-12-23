@@ -110,8 +110,8 @@ UNDO_SCRIPT="$PARENT_DIR/undochange.sh"
 critical_failure_handler() {
     local failed_pkg="$1"
     
-    # Disable trap to prevent loops
-    trap - ERR
+    # Ctrl+C at the prompt below aborts instead of skipping a package
+    trap - INT
     
     echo ""
     echo -e "\033[0;31m################################################################\033[0m"
@@ -125,7 +125,8 @@ critical_failure_handler() {
     echo ""
 
     while true; do
-        read -p "Execute System Recovery? [y/n]: " -r choice
+        # No input available (EOF): abort and leave the snapshots alone
+        read -p "Execute System Recovery? [y/n]: " -r choice || choice="n"
         case "$choice" in 
             [yY][eE][sS]|[yY]) 
                 if [ -f "$UNDO_SCRIPT" ]; then
