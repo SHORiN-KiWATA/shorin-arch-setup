@@ -86,8 +86,15 @@ else
     log "Using Global Official Sources."
 fi
 
-# NOPASSWD for yay
+# NOPASSWD for yay (removed on every exit path; INT is reserved for skipping packages)
 SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
+cleanup_sudo() {
+    if [ -f "$SUDO_TEMP_FILE" ]; then
+        rm -f "$SUDO_TEMP_FILE"
+        log "Security: Temporary sudo privileges revoked."
+    fi
+}
+trap cleanup_sudo EXIT
 echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
 chmod 440 "$SUDO_TEMP_FILE"
 
@@ -430,7 +437,7 @@ as_user litemiyu shellhook install --shell fish --replace
 # Cleanup
 # ------------------------------------------------------------------------------
 section "Cleanup" "Restoring State"
-rm -f "$SUDO_TEMP_FILE"
+cleanup_sudo
 success "Done."
 
 log "Module 06 completed."
