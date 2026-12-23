@@ -120,7 +120,7 @@ if [ -f "$LIST_FILE" ]; then
             clear
             
             if [ -z "$SELECTED_RAW" ]; then
-                warn "User cancelled selection. Skipping Step 2."
+                log "User cancelled selection. Skipping Step 2."
                 # Empty arrays
             fi
         else
