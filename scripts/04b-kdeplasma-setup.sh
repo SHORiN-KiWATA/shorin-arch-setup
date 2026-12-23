@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ==============================================================================
-# 06-kdeplasma-setup.sh - KDE Plasma Setup (FZF Menu + Robust Installation)
+# 04b-kdeplasma-setup.sh - KDE Plasma Setup (FZF Menu + Robust Installation)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,7 @@ fi
 SKIP_REQUESTED=false
 trap 'SKIP_REQUESTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
 
-section "Phase 6" "KDE Plasma Environment"
+section "Phase 4b" "KDE Plasma Environment"
 
 # ------------------------------------------------------------------------------
 # 0. Identify Target User & DM Check
@@ -297,7 +297,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Enable Display Manager (SDDM)
+# 4. Enable Display Manager (Plasma Login Manager)
 # ------------------------------------------------------------------------------
 section "Step 4/4" "Enable Display Manager"
 
@@ -329,4 +329,4 @@ section "Cleanup" "Restoring State"
 cleanup_sudo
 success "Done."
 
-log "Module 06 completed."
+log "Module 04b completed."
