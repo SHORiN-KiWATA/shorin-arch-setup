@@ -52,35 +52,37 @@ cleanup_sudo() {
 
 trap cleanup_sudo EXIT INT TERM
 
+# 记入 Verify 列表并安装。失败就停止，重新运行 install.sh 时会再执行一遍本模块
+install_pkgs() {
+    echo "$*" >> "$VERIFY_LIST"
+    if ! exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$@"; then
+        error "Package installation failed. Fix the problem above, then run the installer again."
+        exit 1
+    fi
+}
+
 #=================================================
 # Step 1: Install base pkgs
 #=================================================
 section "Step 1" "Install base pkgs"
 log "Installing GNOME and base tools..."
 
-GNOME_BASE_PKGS="gnome-desktop gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd litemiyu-bin"
-echo "$GNOME_BASE_PKGS" >> "$VERIFY_LIST"
-
-if exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $GNOME_BASE_PKGS; then
-    
-    GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
-    echo "$GNOME_FM_PKGS" >> "$VERIFY_LIST"
-    exe pacman -S --noconfirm --needed $GNOME_FM_PKGS
-    
-    log "Packages installed successfully."
-else
-    log "Installation failed."
-    return 1
-fi
+GNOME_BASE_PKGS="gnome-desktop gnome-backgrounds gnome-tweaks gdm ghostty celluloid loupe gnome-control-center bazaar flatpak file-roller nautilus-python qt5-wayland qt6-wayland firefox nm-connection-editor pacman-contrib dnsmasq ttf-googlesanscode-nerd"
+install_pkgs $GNOME_BASE_PKGS
 
 # Enable Display Manager (GDM)
+# 必须紧跟在装好 gdm 之后：后面的步骤失败时，重新运行会把已安装的 gdm 当成冲突，不再启用
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
     log "Enabling GDM..."
-    exe systemctl enable gdm.service
-    success "GDM enabled."
+    exe systemctl enable gdm.service && success "GDM enabled."
 fi
+
+GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
+install_pkgs $GNOME_FM_PKGS
+
+log "Packages installed successfully."
 
 #=================================================
 # Step 2: Set default terminal (修复：加入 D-Bus)
@@ -214,8 +216,7 @@ section "Step 5" "Install Extensions"
 log "Installing Extensions CLI..."
 
 EXT_CLI_PKGS="gnome-extensions-cli ttf-googlesanscode-nerd ttf-maplemono-nf-cn rime-wanxiang-gram-zh-hans"
-echo "$EXT_CLI_PKGS" >> "$VERIFY_LIST"
-sudo -u $TARGET_USER yay -S --noconfirm --needed --answerdiff=None --answerclean=None $EXT_CLI_PKGS
+install_pkgs $EXT_CLI_PKGS
 
 EXTENSION_LIST=(
     "arch-update@RaphaelRochet"
@@ -313,8 +314,7 @@ EOF
 section "Firefox" "Configuring Firefox GNOME Integration"
 
 FF_GNOME_PKGS="gnome-browser-connector"
-echo "$FF_GNOME_PKGS" >> "$VERIFY_LIST"
-exe sudo -u $TARGET_USER yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FF_GNOME_PKGS
+install_pkgs $FF_GNOME_PKGS
 
 POL_DIR="/etc/firefox/policies"
 exe mkdir -p "$POL_DIR"
@@ -367,9 +367,8 @@ if command -v flatpak &>/dev/null; then
 fi
 
 log "Installing shell tools..."
-SHELL_TOOLS_PKGS="thefuck starship eza fish zoxide jq timg imagemagick shorin-contrib-git bat shorin-proton-wrapper-git"
-echo "$SHELL_TOOLS_PKGS" >> "$VERIFY_LIST"
-exe as_user paru -S --noconfirm --needed $SHELL_TOOLS_PKGS
+SHELL_TOOLS_PKGS="thefuck starship eza fish zoxide jq timg imagemagick shorin-contrib-git bat shorin-proton-wrapper-git litemiyu-bin"
+install_pkgs $SHELL_TOOLS_PKGS
 
 as_user shorin link
 as_user litemiyu shellhook install --shell fish --replace
