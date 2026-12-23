@@ -232,6 +232,7 @@ EXT_CLI_PKGS="gnome-extensions-cli ttf-googlesanscode-nerd ttf-maplemono-nf-cn r
 install_pkgs $EXT_CLI_PKGS
 
 EXTENSION_LIST=(
+    "user-theme@gnome-shell-extensions.gcampax.github.com"
     "arch-update@RaphaelRochet"
     "aztaskbar@aztaskbar.gitlab.com"
     "blur-my-shell@aunetx"
@@ -244,17 +245,30 @@ EXTENSION_LIST=(
     "middleclickclose@paolo.tranquilli.gmail.com"
     "steal-my-focus-window@steal-my-focus-window"
     "tilingshell@ferrarodomenico.com"
-    "user-theme@gnome-shell-extensions.gcampax.github.com"
     "kimpanel@kde.org"
     "rounded-window-corners@fxgn"
     "appindicatorsupport@rgcjonas.gmail.com"
 )
 log "Downloading extensions..."
-sudo -u $TARGET_USER gnome-extensions-cli install "${EXTENSION_LIST[@]}" 2>/dev/null
+# --filesystem：此时没有 GNOME 会话，直接下载解压到用户目录，并编译扩展的 schema。
+# 错误输出写进日志：每装一个扩展它都会提示一次无法重启 GNOME Shell。
+# 它下载失败时退出码也可能是 0，所以下面按文件检查结果
+sudo -u "$TARGET_USER" gnome-extensions-cli --filesystem install "${EXTENSION_LIST[@]}" 2>>"$TEMP_LOG_FILE"
+
+MISSING_EXTENSIONS=()
+for ext in "${EXTENSION_LIST[@]}"; do
+    [ -f "$HOME_DIR/.local/share/gnome-shell/extensions/$ext/metadata.json" ] || MISSING_EXTENSIONS+=("$ext")
+done
+if [ ${#MISSING_EXTENSIONS[@]} -eq 0 ]; then
+    success "All ${#EXTENSION_LIST[@]} extensions installed."
+else
+    warn "${#MISSING_EXTENSIONS[@]} extensions were not installed: ${MISSING_EXTENSIONS[*]}"
+    warn "Install them later from https://extensions.gnome.org (details in $TEMP_LOG_FILE)."
+fi
 
 section "Step 5.2" "Enable GNOME Extensions"
 # 【核心修复】：为启用扩展添加 D-Bus 支持
-sudo -u "$TARGET_USER" bash <<EOF
+sudo -u "$TARGET_USER" bash -s -- "${EXTENSION_LIST[@]}" <<EOF
     # D-Bus Fix
     if [ -z "\$DBUS_SESSION_BUS_ADDRESS" ]; then
         eval \$(dbus-launch --sh-syntax)
@@ -280,45 +294,9 @@ sudo -u "$TARGET_USER" bash <<EOF
         fi
     }
 
-    # 数组遍历，更整洁
-    declare -a ext_array=(
-        "user-theme@gnome-shell-extensions.gcampax.github.com"
-        "arch-update@RaphaelRochet"
-        "aztaskbar@aztaskbar.gitlab.com"
-        "blur-my-shell@aunetx"
-        "caffeine@patapon.info"
-        "clipboard-indicator@tudmotu.com"
-        "color-picker@tuberry"
-        "desktop-cube@schneegans.github.com"
-        "fuzzy-application-search@mkhl.codeberg.page"
-        "lockkeys@vaina.lt"
-        "middleclickclose@paolo.tranquilli.gmail.com"
-        "steal-my-focus-window@steal-my-focus-window"
-        "tilingshell@ferrarodomenico.com"
-        "kimpanel@kde.org"
-        "rounded-window-corners@fxgn"
-        "appindicatorsupport@rgcjonas.gmail.com"
-    )
-
-    for ext in "\${ext_array[@]}"; do
+    for ext in "\$@"; do
         enable_extension "\$ext"
     done
-EOF
-
-# 编译扩展 Schema
-log "Compiling extension schemas..."
-chown -R $TARGET_USER:$TARGET_USER $HOME_DIR/.local/share/gnome-shell/extensions
-
-sudo -u "$TARGET_USER" bash <<EOF
-    EXT_DIR="$HOME_DIR/.local/share/gnome-shell/extensions"
-    echo "   ➜ Compiling schemas in \$EXT_DIR..."
-    if [ -d "\$EXT_DIR" ]; then
-        for dir in "\$EXT_DIR"/*; do
-            if [ -d "\$dir/schemas" ]; then
-                glib-compile-schemas "\$dir/schemas"
-            fi
-        done
-    fi
 EOF
 
 #=================================================
