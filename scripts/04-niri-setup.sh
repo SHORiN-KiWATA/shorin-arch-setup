@@ -20,7 +20,7 @@ echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
 chmod 440 "$SUDO_TEMP_FILE"
 
 cleanup_sudo() { rm -f "$SUDO_TEMP_FILE"; }
-trap cleanup_sudo EXIT INT TERM
+trap cleanup_sudo EXIT
 
 critical_failure_handler() {
     local failed_reason="$1"

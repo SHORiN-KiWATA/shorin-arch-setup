@@ -43,7 +43,7 @@ cleanup_sudo() {
         log "Security: Temporary sudo privileges revoked."
     fi
 }
-trap cleanup_sudo EXIT INT TERM
+trap cleanup_sudo EXIT
 
 critical_failure_handler() {
     local failed_reason="$1"
