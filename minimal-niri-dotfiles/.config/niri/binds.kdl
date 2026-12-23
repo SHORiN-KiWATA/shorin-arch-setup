@@ -361,7 +361,6 @@ binds {
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 
     // The quit action will show a confirmation dialog to avoid accidental exits.
-    Mod+Shift+Ctrl+Q hotkey-overlay-title=null { spawn "wlogout"; } 
     Mod+Shift+E hotkey-overlay-title="退出niri Quit niri" { quit; }
     // Powers off the monitors. To turn them back on, do any input like
 
