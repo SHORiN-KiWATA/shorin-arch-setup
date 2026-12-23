@@ -88,6 +88,39 @@ else
     error "Failed to download installer script from $II_URL."
     exit 1
 fi
+
+# ==============================================================================
+#  input method
+# ==============================================================================
+section "Config" "input method"
+
+IM_PKGS="rime-wanxiang-gram-zh-hans"
+echo "$IM_PKGS" >> "$VERIFY_LIST"
+exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $IM_PKGS
+
+# 用户已经配置过 fcitx5 时不覆盖
+if [ ! -f "$HOME_DIR/.config/fcitx5/profile" ]; then
+    chown -R "$TARGET_USER:" "$PARENT_DIR/quickshell-dotfiles"
+    force_copy "$PARENT_DIR/quickshell-dotfiles/." "$HOME_DIR/"
+fi
+
+# custom 目录是上游留给用户的，更新时不会覆盖。Hyprland 不处理 XDG 自启动，所以在这里启动 fcitx5。
+HYPR_CUSTOM_EXECS="$HOME_DIR/.config/hypr/custom/execs.lua"
+if ! grep -qs "fcitx5" "$HYPR_CUSTOM_EXECS"; then
+    log "Enabling fcitx5 in $HYPR_CUSTOM_EXECS..."
+    as_user tee -a "$HYPR_CUSTOM_EXECS" >/dev/null <<'EOT'
+
+-- fcitx5
+hl.env("XMODIFIERS", "@im=fcitx")
+hl.env("QT_IM_MODULES", "wayland;fcitx")
+hl.env("QT_IM_MODULE", "fcitx")
+hl.env("SDL_IM_MODULE", "fcitx")
+hl.on("hyprland.start", function()
+    hl.exec_cmd("fcitx5 -d")
+end)
+EOT
+fi
+
 # === 隐藏多余的 Desktop 图标 ===
 section "Config" "Hiding useless .desktop files"
 log "Hiding useless .desktop files"
