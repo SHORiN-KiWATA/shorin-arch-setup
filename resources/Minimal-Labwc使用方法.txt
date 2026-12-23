@@ -82,7 +82,7 @@ Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 ad
 
 
 【如果不想要了或者安装失败了可以回档】
-/usr/local/bin下有两个脚本可以用来回档到运行脚本之前的状态。
+如果根分区是 Btrfs，/usr/local/bin 下有两个脚本可以用来回档到运行脚本之前的状态。其他文件系统不支持快照，不会安装这两个脚本，也不能这样回档。
 回到安装桌面前：shorin-de-undochange
 回到运行脚本前：shorin-undochange
 
