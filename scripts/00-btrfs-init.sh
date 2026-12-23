@@ -41,32 +41,51 @@ if ! exe pacman -S --noconfirm --needed snapper; then
     exit 1
 fi
 
+# 用法: init_snapper_config <配置名> <挂载点>
+init_snapper_config() {
+    local name="$1"
+    local target="$2"
+    local snap_dir="${target%/}/.snapshots"
+    local own_subvol=false
+
+    if snapper list-configs | grep -q "^$name "; then
+        log "Config '$name' already exists."
+        return 0
+    fi
+
+    # create-config 要自己创建 .snapshots 子卷，这个路径必须是空的。里面可能是用户已有的快照，
+    # 所以只用 rmdir，有内容就停下来，不能 rm -rf。
+    if mountpoint -q "$snap_dir"; then
+        # 分区时已经为快照单独建了子卷（例如 @snapshots）并写在 fstab 里。先卸载，建好配置再挂回来。
+        # 不挂回来的话，重启后 fstab 会把它盖在新建的子卷上面，这次建的快照就找不到了。
+        own_subvol=true
+        exe umount "$snap_dir" || return 1
+    fi
+    if [ -d "$snap_dir" ] && ! exe rmdir "$snap_dir"; then
+        error "$snap_dir is not empty and no Snapper config uses it. Move it away, then run the installer again."
+        return 1
+    fi
+
+    exe snapper -c "$name" create-config "$target" || return 1
+    if [ "$own_subvol" = true ]; then
+        exe btrfs subvolume delete "$snap_dir" && exe mkdir "$snap_dir" && exe mount "$snap_dir" \
+        && exe chmod 750 "$snap_dir" || return 1
+    fi
+    success "Config '$name' created."
+
+    exe systemctl enable snapper-cleanup.timer snapper-timeline.timer
+    exe snapper -c "$name" set-config ALLOW_GROUPS="wheel" TIMELINE_CREATE="yes" TIMELINE_CLEANUP="yes" NUMBER_LIMIT="10" NUMBER_MIN_AGE="0" NUMBER_LIMIT_IMPORTANT="5" TIMELINE_LIMIT_HOURLY="3" TIMELINE_LIMIT_DAILY="0" TIMELINE_LIMIT_WEEKLY="0" TIMELINE_LIMIT_MONTHLY="0" TIMELINE_LIMIT_YEARLY="0"
+}
+
 log "Configuring Snapper for Root..."
-if ! snapper list-configs | grep -q "^root "; then
-    if [ -d "/.snapshots" ]; then
-        exe_silent umount /.snapshots
-        exe_silent rm -rf /.snapshots
-    fi
-    if exe snapper -c root create-config /; then
-        success "Config 'root' created."
-        exe snapper -c root set-config ALLOW_GROUPS="wheel" TIMELINE_CREATE="yes" TIMELINE_CLEANUP="yes" NUMBER_LIMIT="10" NUMBER_MIN_AGE="0" NUMBER_LIMIT_IMPORTANT="5" TIMELINE_LIMIT_HOURLY="3" TIMELINE_LIMIT_DAILY="0" TIMELINE_LIMIT_WEEKLY="0" TIMELINE_LIMIT_MONTHLY="0" TIMELINE_LIMIT_YEARLY="0"
-        exe systemctl enable snapper-cleanup.timer
-        exe systemctl enable snapper-timeline.timer
-    fi
+if ! init_snapper_config root /; then
+    error "Snapper could not be configured for /. Without it there is no snapshot to roll back to."
+    exit 1
 fi
 
 if findmnt -n -o FSTYPE /home | grep -q "btrfs"; then
     log "Configuring Snapper for Home..."
-    if ! snapper list-configs | grep -q "^home "; then
-        if [ -d "/home/.snapshots" ]; then
-            exe_silent umount /home/.snapshots
-            exe_silent rm -rf /home/.snapshots
-        fi
-        if exe snapper -c home create-config /home; then
-            success "Config 'home' created."
-            exe snapper -c home set-config ALLOW_GROUPS="wheel" TIMELINE_CREATE="yes" TIMELINE_CLEANUP="yes" NUMBER_MIN_AGE="0" NUMBER_LIMIT="10" NUMBER_LIMIT_IMPORTANT="5" TIMELINE_LIMIT_HOURLY="3" TIMELINE_LIMIT_DAILY="0" TIMELINE_LIMIT_WEEKLY="0" TIMELINE_LIMIT_MONTHLY="0" TIMELINE_LIMIT_YEARLY="0"
-        fi
-    fi
+    init_snapper_config home /home || warn "Snapper could not be configured for /home. A rollback will not restore /home."
 fi
 
 # ------------------------------------------------------------------------------
@@ -134,6 +153,8 @@ if snapper list-configs | grep -q "home "; then
     if ! snapper -c home list --columns description | grep -q "Before Shorin Setup"; then
         if exe snapper -c home create --description "Before Shorin Setup"; then
             success "Pristine Home snapshot created."
+        else
+            warn "Failed to create Home snapshot. A rollback will not restore /home."
         fi
     fi
 fi
