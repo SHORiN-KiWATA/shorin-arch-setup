@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# 锁屏后休眠。没有锁上时不休眠，避免唤醒后直接露出桌面
+# 锁屏后挂起。没有锁上时不挂起，避免唤醒后直接露出桌面
 hyprlock -c ~/.config/niri/hyprlock.conf &
 
 # 屏幕全部换成锁屏画面之后，niri 才会把 LockedHint 设成 yes。最多等 10 秒。
@@ -10,4 +10,4 @@ while kill -0 $! 2>/dev/null && ((SECONDS < 10)); do
     sleep 0.1
 done
 
-notify-send -a "System" "没有休眠" "屏幕没有锁上，所以没有让电脑休眠。"
+notify-send -a "System" "没有挂起" "屏幕没有锁上，所以没有挂起。"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 定义带有图标的选项 (需要安装 Nerd Fonts 才能正确显示图标)
-OPTIONS="注销 (Logout)\n休眠 (Suspend)\n重启 (Reboot)\n关机 (Shutdown)\n取消 (Cancel)"
+OPTIONS="注销 (Logout)\n挂起 (Suspend)\n重启 (Reboot)\n关机 (Shutdown)\n取消 (Cancel)"
 
 CHOICE=$(printf "$OPTIONS" | fuzzel --dmenu --prompt "电源菜单: " --lines 5 --width 20)
 
@@ -9,7 +9,7 @@ case "$CHOICE" in
     "注销 (Logout)")
         labwc --exit
         ;;
-    "休眠 (Suspend)")
+    "挂起 (Suspend)")
         ~/.config/labwc/scripts/lock-suspend
         ;;
     "重启 (Reboot)")

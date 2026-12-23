@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# 锁屏后休眠。没有锁上时不休眠，避免唤醒后直接露出桌面
+# 锁屏后挂起。没有锁上时不挂起，避免唤醒后直接露出桌面
 LOG="$XDG_RUNTIME_DIR/hyprlock.log"
 : >"$LOG" # 清掉上一次锁屏的记录
 hyprlock -c ~/.config/labwc/hyprlock.conf &>>"$LOG" &
@@ -11,4 +11,4 @@ while kill -0 $! 2>/dev/null && ((SECONDS < 10)); do
     sleep 0.1
 done
 
-notify-send -a "System" "没有休眠" "屏幕没有锁上，所以没有让电脑休眠。"
+notify-send -a "System" "没有挂起" "屏幕没有锁上，所以没有挂起。"
