@@ -18,12 +18,7 @@ if [[ -z "$TARGET_USER" ]] || ! id "$TARGET_USER" &>/dev/null; then
     exit 1
 fi
 
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-
-cleanup_sudo() { rm -f "$SUDO_TEMP_FILE"; }
-trap cleanup_sudo EXIT
+grant_temp_sudo
 
 # 装不上就停下来。重新运行时本模块会从头再来，已经装好的会跳过
 install_pkgs() {

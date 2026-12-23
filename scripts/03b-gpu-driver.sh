@@ -23,19 +23,7 @@ if [[ -z "$TARGET_USER" ]] || ! id "$TARGET_USER" &>/dev/null; then
     exit 1
 fi
 
-#--------------sudo temp file--------------------#
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" >"$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-log "Temp sudo file created..."
-
-cleanup_sudo() {
-    if [ -f "$SUDO_TEMP_FILE" ]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT
+grant_temp_sudo
 
 # ==============================================================================
 # 1. 安装你的专属硬件检测工具
