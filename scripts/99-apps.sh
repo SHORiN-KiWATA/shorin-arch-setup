@@ -38,11 +38,6 @@ fi
 HOME_DIR="/home/$TARGET_USER"
 info_kv "Target" "$TARGET_USER"
 
-# Helper function for user commands
-as_user() {
-  runuser -u "$TARGET_USER" -- "$@"
-}
-
 # ------------------------------------------------------------------------------
 # 1. List Selection & User Prompt
 # ------------------------------------------------------------------------------
@@ -357,7 +352,6 @@ if command -v firefox &>/dev/null; then
         force_copy "$PARENT_DIR/resources/firefox" "$HOME_DIR/.config/mozilla/firefox"
     fi
 fi
-section "Config" "clash tun"
 
 # --- mangohud --- 
 section "Config" "MangoHud Configuration"
