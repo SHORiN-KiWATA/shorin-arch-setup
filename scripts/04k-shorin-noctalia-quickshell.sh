@@ -47,7 +47,7 @@ AUR_HELPER="paru"
 section "Shorin Noctalia" "Core Components"
 log "Installing core shell components..."
 
-CORE_PKGS="noctalia niri xwayland-satellite kitty xdg-desktop-portal-gnome niri-sidebar-git satty mpv polkit-gnome qt5-wayland qt6-wayland"
+CORE_PKGS="noctalia niri xwayland-satellite kitty xdg-desktop-portal-gnome niri-sidebar-git satty mpv polkit-gnome qt5-wayland qt6-wayland xorg-xhost sound-theme-freedesktop"
 
 echo "$CORE_PKGS" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed $CORE_PKGS
@@ -93,7 +93,7 @@ as_user sed -i "s/shorin/$TARGET_USER/g" "$HOME_DIR/.config/gtk-3.0/bookmarks"
 # --- Terminal Utilities ---
 section "Shorin Noctalia" "Terminal Utilities"
 log "Installing terminal utilities..."
-TERM_PKGS="linuxqq-wayland-fix-git xdg-terminal-exec bat fuzzel gpu-screen-recorder wf-recorder wl-screenrec-git ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify timg imv cava litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans"
+TERM_PKGS="linuxqq-wayland-fix-git xdg-terminal-exec bat fuzzel shorin-screenrec-menu-git gpu-screen-recorder wf-recorder wl-screenrec-git ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify timg imv cava litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans"
 
 echo "$TERM_PKGS" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed $TERM_PKGS
