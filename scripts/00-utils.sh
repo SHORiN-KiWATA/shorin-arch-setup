@@ -391,8 +391,10 @@ select_flathub_mirror() {
     fi
 }
 
+# runuser 会保留 root 的环境变量。以 root 登录 TTY 时这两个变量指向 /run/user/0，目标用户打不开，
+# gsettings、systemctl --user 会失败，所以去掉。
 as_user() {
-    runuser -u "$TARGET_USER" -- "$@"
+    runuser -u "$TARGET_USER" -- env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS "$@"
 }
 
 
