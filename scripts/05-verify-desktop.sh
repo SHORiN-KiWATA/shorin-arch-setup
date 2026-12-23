@@ -110,9 +110,6 @@ else
         shorindms|shorindmsgit)
             check_config_exists "$HOME_DIR/.config/niri/dms"
         ;;
-        hyprniri)
-            check_config_exists "$HOME_DIR/.config/hypr"
-        ;;
         *)
             log "No specific config checks mapped for $DESKTOP_ENV. Skipping."
         ;;

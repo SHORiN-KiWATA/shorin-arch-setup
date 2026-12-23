@@ -291,8 +291,7 @@ case "$DESKTOP_ENV" in
     end4)          ALL_MODULES+=("04e-illogical-impulse-end4-quickshell.sh") ;;
     dms)           ALL_MODULES+=("04c-dms-quickshell.sh") ;;
     inir)          ALL_MODULES+=("04m-inir-quickshell.sh") ;;
-    shorindmsgit)  ALL_MODULES+=("04h-shorindms-quickshell.sh"); export SHORIN_DMS_GIT=1 ;;
-    hyprniri)      ALL_MODULES+=("04i-shorin-hyprniri-quickshell.sh") ;;
+    shorindmsgit)  ALL_MODULES+=("04h-shorindms-quickshell.sh") ;;
     shorinnocniri) ALL_MODULES+=("04k-shorin-noctalia-quickshell.sh") ;;
     caelestia)     ALL_MODULES+=("04g-caelestia-quickshell.sh") ;;
     gnome)         ALL_MODULES+=("04d-gnome.sh") ;;
