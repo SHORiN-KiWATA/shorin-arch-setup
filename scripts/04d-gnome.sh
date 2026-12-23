@@ -239,7 +239,8 @@ log "Downloading extensions..."
 # 所以在这里限时，按文件检查结果，缺的再试，一共三次。
 # --foreground：不加的话按 Ctrl+C 停不下正在进行的下载
 MISSING_EXTENSIONS=("${EXTENSION_LIST[@]}")
-for _ in 1 2 3; do
+for attempt in 1 2 3; do
+    log "Attempt $attempt of 3: ${#MISSING_EXTENSIONS[@]} extensions left, this can take up to 3 minutes..."
     as_user timeout --foreground 3m gnome-extensions-cli --filesystem install "${MISSING_EXTENSIONS[@]}" 2>>"$TEMP_LOG_FILE"
     MISSING_EXTENSIONS=()
     for ext in "${EXTENSION_LIST[@]}"; do
