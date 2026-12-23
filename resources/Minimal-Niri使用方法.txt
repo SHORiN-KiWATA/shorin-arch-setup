@@ -29,7 +29,7 @@ sudo rm /etc/NetworkManager/conf.d/iwd.conf
 sudo systemctl restart NetworkManager
 
 【实用命令】
-pac 安装软件 (安装软件还可以用bazaar，这是flatpak软件商城)
+pac 安装软件
 pacr 卸载软件
 mirror-update 更新镜像源
 sysup 更新系统
