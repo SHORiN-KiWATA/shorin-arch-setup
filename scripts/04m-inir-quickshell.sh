@@ -237,7 +237,7 @@ section "Config" "Dispaly Manager"
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
-    setup_ly niri
+    setup_ly
 fi
 
 log "Module 04m completed."
