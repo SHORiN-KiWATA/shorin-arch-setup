@@ -486,22 +486,49 @@ configure_nautilus_user() {
     fi
 }
 
+# force_copy - 以目标用户的身份复制文件，覆盖同名的文件
+# 使用方法: force_copy 文件 目标目录
+#           force_copy 目录/. 目标目录     （目录写不写 /. 都一样，复制的是里面的内容）
+# 会被换掉的文件先备份到家目录下的 shorin-backup-日期_时间，里面保持相对家目录的路径。
+# 备份失败时直接退出脚本，这时还没有覆盖任何文件；复制失败时返回非零。
 force_copy() {
     local src="$1"
-    local target_dir="$2"
+    local target_dir="${2%/}"
     
     if [[ -z "$src" || -z "$target_dir" ]]; then
         warn "force_copy: Missing arguments"
         return 1
     fi
     
-    if [[ -d "${src%/}" ]]; then
-        (cd "$src" && find . -type d) | while read -r d; do
-            as_user rm -f "$target_dir/$d" 2>/dev/null
-        done
+    # rsync 的源目录以 / 结尾时，复制的是里面的内容
+    [[ -d "$src" ]] && src="${src%/.}/"
+    
+    local changed backup_dir backup_to
+    backup_dir="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)"
+    backup_to="$backup_dir${target_dir#"$HOME_DIR"}/"
+    
+    # -K：家目录里指向目录的软链接（例如 ~/.config 放在另一块盘上）保留，写进它指向的目录。
+    # rsync 3.5 起要加 --insecure-links，-K 才能写进去。这里以用户自己的身份运行，不会越权。
+    # 会被换掉的：内容不同的文件，还有挡在目录位置上的文件或失效的软链接（rsync 输出时以 / 结尾）。
+    # 其他 locale 下 rsync 会把中文文件名转义，所以指定 C.UTF-8。
+    if ! changed=$(as_user env LC_ALL=C.UTF-8 rsync -8rlcKn --insecure-links --mkpath --existing --out-format=%n "$src" "$target_dir/"); then
+        error "Failed to compare $src with $target_dir."
+        exit 1
     fi
     
-    exe as_user cp -rf "$src" "$target_dir"
+    if [[ -n "$changed" ]]; then
+        # 先全部原样备份，再把指向文件的软链接换成文件的内容（-L）。失效的软链接没有内容，保持原样。
+        if ! { as_user mkdir -p "$backup_to" &&
+            sed 's,/$,,' <<< "$changed" | as_user rsync -lpt --files-from=- "$target_dir/" "$backup_to" &&
+            sed '/\/$/d' <<< "$changed" | as_user rsync -Lpt --ignore-missing-args --files-from=- "$target_dir/" "$backup_to"; }; then
+            error "Failed to back up your files to $backup_dir. Nothing was overwritten."
+            exit 1
+        fi
+        log "Your previous files were saved to $backup_dir"
+    fi
+    
+    # 目标是指向文件的软链接时，rsync 把链接换成新文件，不改它指向的文件
+    exe as_user rsync -rlcK --insecure-links --mkpath "$src" "$target_dir/"
 }
 
 
