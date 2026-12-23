@@ -60,7 +60,7 @@ AUR_HELPER="paru"
 
 # --- 1. Dotfiles ---
 section "Minimal Niri" "Dotfiles"
-force_copy "$PARENT_DIR/minimal-niri-dotfiles/." "$HOME_DIR"
+force_copy "$PARENT_DIR/minimal-niri-dotfiles/." "$HOME_DIR" || exit 1
 
 # --- 2. Bookmarks ---
 BOOKMARKS_FILE="$HOME_DIR/.config/gtk-3.0/bookmarks"
@@ -81,13 +81,13 @@ fi
 section "Minimal Niri" "Core Components"
 NIRI_PKGS=(linuxqq-wayland-fix-git niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland)
 echo "${NIRI_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${NIRI_PKGS[@]}"
+exe as_user "$AUR_HELPER" -S --noconfirm --needed "${NIRI_PKGS[@]}" || exit 1
 
 # --- 5. Terminal ---
 section "Minimal Niri" "Terminal"
 TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat)
 echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}"
+exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}" || exit 1
 
 # --- 6. File Manager ---
 section "Minimal Niri" "File Manager"
@@ -96,11 +96,11 @@ FM_PKGS2=(xdg-desktop-portal-gtk thunar tumbler poppler-glib thunar-archive-plug
 echo "${FM_PKGS1[*]}" >> "$VERIFY_LIST"
 echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
 
-exe pacman -S --noconfirm --needed "${FM_PKGS1[@]}"
-exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}"
+exe pacman -S --noconfirm --needed "${FM_PKGS1[@]}" || exit 1
+exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}" || exit 1
 
 echo "xdg-terminal-exec" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed xdg-terminal-exec
+exe as_user "$AUR_HELPER" -S --noconfirm --needed xdg-terminal-exec || exit 1
 
 # 修复：如果不包含 foot，则追加
 XDG_TERMS_LIST="$HOME_DIR/.config/xdg-terminals.list"
@@ -119,7 +119,7 @@ configure_nautilus_user
 section "Minimal Niri" "Tools"
 TOOLS_PKGS=(imv cliphist opencode wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
 echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}"
+exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
 
 as_user shorin link
 

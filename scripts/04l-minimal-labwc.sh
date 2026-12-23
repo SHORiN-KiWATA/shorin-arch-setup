@@ -60,7 +60,7 @@ AUR_HELPER="paru"
 
 # --- 1. Dotfiles ---
 section "Minimal Labwc" "Dotfiles"
-force_copy "$PARENT_DIR/minimal-labwc-dotfiles/." "$HOME_DIR"
+force_copy "$PARENT_DIR/minimal-labwc-dotfiles/." "$HOME_DIR" || exit 1
 
 # --- 2. Bookmarks ---
 BOOKMARKS_FILE="$HOME_DIR/.config/gtk-3.0/bookmarks"
@@ -72,13 +72,13 @@ fi
 section "Minimal Labwc" "Core Components"
 LABWC_PKGS=(labwc xdg-desktop-portal-wlr fuzzel waybar mako swaybg waypaper polkit-gnome wlr-randr qt5-wayland qt6-wayland)
 echo "${LABWC_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${LABWC_PKGS[@]}"
+exe as_user "$AUR_HELPER" -S --noconfirm --needed "${LABWC_PKGS[@]}" || exit 1
 
 # --- 5. Terminal ---
 section "Minimal Labwc" "Terminal"
 TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat xdg-terminal-exec)
 echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}"
+exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}" || exit 1
 
 # --- 6. File Manager ---
 section "Minimal Labwc" "File Manager"
@@ -87,7 +87,7 @@ FM_PKGS2=(xdg-desktop-portal-gtk polkit-gnome gnome-keyring thunar tumbler poppl
 echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
 
 # exe pacman -S --noconfirm --needed "${FM_PKGS1[@]}"
-exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}"
+exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}" || exit 1
 
 log "Deploying wallpapers..."
 WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
@@ -102,7 +102,7 @@ fi
 section "Minimal Labwc" "Tools"
 TOOLS_PKGS=(linuxqq-wayland-fix-git imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
 echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}"
+exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
 
 as_user shorin link
 
