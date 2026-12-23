@@ -549,23 +549,22 @@ force_copy() {
 # 使用方法: check_dm_conflict
 # 结果: 设置全局变量 $SKIP_DM (true/false)
 check_dm_conflict() {
-    local KNOWN_DMS=(
-        "lemurs" "ly"
-        "gdm" "lightdm" "lxdm" "plasma-login-manager" "sddm"
-        "greetd"
-    )
     export SKIP_DM=false
     local DM_FOUND=""
+    local unit
     
-    for dm in "${KNOWN_DMS[@]}"; do
-        if pacman -Q "$dm" &>/dev/null; then
-            DM_FOUND="$dm"
+    # 看有没有启用，不看有没有安装：上次安装在启用之前失败时，包已经装上，但登录界面并没有配置好。
+    # gdm、sddm、lightdm、lxdm、plasmalogin、greetd、lemurs 启用后都有 display-manager.service 这个别名；
+    # ly 是 ly@tty1.service 这样的实例，没有别名，单独看。
+    for unit in /etc/systemd/system/display-manager.service /etc/systemd/system/*.wants/ly*@*.service; do
+        if [ -e "$unit" ]; then
+            DM_FOUND=$(basename "$(readlink "$unit")" .service)
             break
         fi
     done
     
     if [ -n "$DM_FOUND" ]; then
-        info_kv "Conflict" "${H_RED}$DM_FOUND${NC}"
+        info_kv "Login Screen" "${DM_FOUND%@}" "(already enabled, keeping it)"
         export SKIP_DM=true
     else
         
