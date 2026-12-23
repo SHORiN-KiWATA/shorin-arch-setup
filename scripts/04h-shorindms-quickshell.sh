@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ==============================================================================
-# 04-dms-setup.sh - DMS Desktop (Pre-install separated + Pre-Verify)
+# 04h-shorindms-quickshell.sh - DMS Desktop (Pre-install separated + Pre-Verify)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,7 +38,6 @@ critical_failure_handler() {
     local failed_reason="$1"
     trap - ERR
     echo -e "\n\033[0;31m[CRITICAL FAILURE] $failed_reason\033[0m\n"
-    # 这里省略了你原有的报错大框框，保持原有逻辑即可
     exit 1
 }
 trap 'critical_failure_handler "Script Error at Line $LINENO"' ERR
