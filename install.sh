@@ -258,22 +258,11 @@ sys_dashboard() {
 
 # --- Main Execution ---
 
-if [ ! -f "$STATE_FILE" ]; then touch "$STATE_FILE"; fi
-
-migrate_progress_entry() {
-    local old_name="$1"
-    local new_name="$2"
-
-    if grep -q "^${old_name}$" "$STATE_FILE"; then
-        sed -i "s/^${old_name}$/${new_name}/" "$STATE_FILE"
-    fi
-}
-
-migrate_progress_entry "01b-nm-backend.sh" "01c-nm-backend.sh"
-migrate_progress_entry "01c-shorin-arch.sh" "01b-shorin-arch.sh"
-migrate_progress_entry "02a-dualboot-fix.sh" "02c-dualboot-fix.sh"
-migrate_progress_entry "02-musthave.sh" "02b-musthave.sh"
-migrate_progress_entry "03a-user.sh" "02a-user.sh"
+if [ ! -f "$STATE_FILE" ]; then
+    touch "$STATE_FILE"
+    # Fresh run: a list left by an earlier failed run would make 05-verify-desktop.sh fail.
+    rm -f /tmp/shorin_install_verify.list
+fi
 
 log "Initializing installer sequence..."
 sleep 0.5
