@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+# 锁屏后休眠。没有锁上时不休眠，避免唤醒后直接露出桌面
+hyprlock -c ~/.config/niri/hyprlock.conf &
+
+# 屏幕全部换成锁屏画面之后，niri 才会把 LockedHint 设成 yes。最多等 10 秒。
+# 不要先关屏幕：niri 要等按键或动鼠标才会重新点亮，唤醒后会是黑屏
+while kill -0 $! 2>/dev/null && ((SECONDS < 10)); do
+    [[ "$(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value)" == yes ]] && exec systemctl suspend
+    sleep 0.1
+done
+
+notify-send -a "System" "没有休眠" "屏幕没有锁上，所以没有让电脑休眠。"

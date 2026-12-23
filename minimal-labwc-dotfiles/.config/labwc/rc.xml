@@ -56,11 +56,12 @@
       <action name="PreviousWindow" />
     </keybind>
     <keybind key="W-Tab">
-      <action name="ShowMenu" menu="client-list-combined-menu" />
-      <position>
-        <x>center</x>
-        <y>center</y>
-      </position>
+      <action name="ShowMenu" menu="client-list-combined-menu">
+        <position>
+          <x>center</x>
+          <y>center</y>
+        </position>
+      </action>
     </keybind>
     <keybind key="W-t">
       <action name="Execute" command="lab-sensible-terminal" />
@@ -113,44 +114,44 @@
       <action name="ShowMenu" menu="client-menu" atCursor="yes" />
     </keybind>
     
-     <!-- 小键盘四角 -->
-    <keybind key="W-KP_7">
+     <!-- 小键盘 7 8 9 4 5 6 1 2 3。写 KP_7 的话只有打开 NumLock 时才有效 -->
+    <keybind key="W-KP_Home">
       <action name="SnapToRegion" region="top-left" />
     </keybind>
-    <keybind key="W-KP_8">
+    <keybind key="W-KP_Up">
       <action name="SnapToRegion" region="top" />
     </keybind>
-    <keybind key="W-KP_9">
+    <keybind key="W-KP_Prior">
       <action name="SnapToRegion" region="top-right" />
     </keybind>
-    <keybind key="W-KP_4">
+    <keybind key="W-KP_Left">
       <action name="SnapToRegion" region="left" />
     </keybind>
-    <keybind key="W-KP_5">
+    <keybind key="W-KP_Begin">
       <action name="SnapToRegion" region="center" />
     </keybind>
-    <keybind key="W-KP_6">
+    <keybind key="W-KP_Right">
       <action name="SnapToRegion" region="right" />
     </keybind>
-    <keybind key="W-KP_1">
+    <keybind key="W-KP_End">
       <action name="SnapToRegion" region="bottom-left" />
     </keybind>
-    <keybind key="W-KP_2">
+    <keybind key="W-KP_Down">
       <action name="SnapToRegion" region="bottom" />
     </keybind>
-    <keybind key="W-KP_3">
+    <keybind key="W-KP_Next">
       <action name="SnapToRegion" region="bottom-right" />
     </keybind>
 
      <!-- 多媒体控制 -->
     <keybind key="XF86_AudioLowerVolume">
-      <action name="Execute" command="amixer sset Master 5%-" />
+      <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" />
     </keybind>
     <keybind key="XF86_AudioRaiseVolume">
-      <action name="Execute" command="amixer sset Master 5%+" />
+      <action name="Execute" command="wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+" />
     </keybind>
     <keybind key="XF86_AudioMute">
-      <action name="Execute" command="amixer sset Master toggle" />
+      <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" />
     </keybind>
     <keybind key="XF86_MonBrightnessUp">
       <action name="Execute" command="brightnessctl set +10%" />
@@ -241,9 +242,9 @@
       <action name="Execute" command="hyprlock -c ~/.config/labwc/hyprlock.conf" />
     </keybind>
     <keybind key="W-A-p">
-      <action name="Execute" command="systemctl suspend" />
+      <action name="Execute" command="~/.config/labwc/scripts/lock-suspend" />
     </keybind>
-    <keybind key="W-A-0">
+    <keybind key="W-A-o">
       <action name="Execute" command="foot opencode" />
     </keybind>
 
@@ -318,6 +319,19 @@
     </device>
   </libinput>
 
+  <!-- super+小键盘平铺用到的区域，按屏幕可用面积的百分比计算 -->
+  <regions>
+    <region name="top-left" x="0%" y="0%" width="50%" height="50%" />
+    <region name="top" x="0%" y="0%" width="100%" height="50%" />
+    <region name="top-right" x="50%" y="0%" width="50%" height="50%" />
+    <region name="left" x="0%" y="0%" width="50%" height="100%" />
+    <region name="center" x="10%" y="10%" width="80%" height="80%" />
+    <region name="right" x="50%" y="0%" width="50%" height="100%" />
+    <region name="bottom-left" x="0%" y="50%" width="50%" height="50%" />
+    <region name="bottom" x="0%" y="50%" width="100%" height="50%" />
+    <region name="bottom-right" x="50%" y="50%" width="50%" height="50%" />
+  </regions>
+
     <windowRules>
     <!-- 让浏览器的画中画模式默认悬浮，并置顶 -->
     <windowRule title="Picture-in-Picture">
@@ -340,10 +354,22 @@
 
   <theme>
     <!-- 设置标题栏字体和大小 -->
-    <font place="ActiveWindow">Sans 11</font>
-    <font place="InactiveWindow">Sans 11</font>
-    <font place="MenuItem">Sans 11</font>
-    <font place="OnScreenDisplay">Sans 12</font>
+    <font place="ActiveWindow">
+      <name>Sans</name>
+      <size>11</size>
+    </font>
+    <font place="InactiveWindow">
+      <name>Sans</name>
+      <size>11</size>
+    </font>
+    <font place="MenuItem">
+      <name>Sans</name>
+      <size>11</size>
+    </font>
+    <font place="OnScreenDisplay">
+      <name>Sans</name>
+      <size>12</size>
+    </font>
   </theme>
 	
 </labwc_config>

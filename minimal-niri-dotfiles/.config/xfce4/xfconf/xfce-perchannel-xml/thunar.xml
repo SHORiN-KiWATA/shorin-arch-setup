@@ -10,6 +10,8 @@
   <property name="last-separator-position" type="int" value="170"/>
   <property name="last-side-pane" type="string" value="THUNAR_SIDEPANE_TYPE_SHORTCUTS"/>
   <property name="last-menubar-visible" type="bool" value="false"/>
+  <property name="misc-symbolic-icons-in-toolbar" type="bool" value="true"/>
+  <property name="misc-symbolic-icons-in-sidepane" type="bool" value="true"/>
   <property name="hidden-bookmarks" type="array">
     <value type="string" value="computer:///"/>
     <value type="string" value="file:///home/shorin"/>

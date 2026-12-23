@@ -361,11 +361,7 @@ binds {
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 
     // The quit action will show a confirmation dialog to avoid accidental exits.
-    Mod+Shift+Ctrl+Q hotkey-overlay-title=null { spawn "wlogout"; } 
     Mod+Shift+E hotkey-overlay-title="退出niri Quit niri" { quit; }
-    // Powers off the monitors. To turn them back on, do any input like
-
-    // moving the mouse or pressing any other key.
-    Mod+Alt+P  hotkey-overlay-title="休眠 Turn off monitors" { spawn-sh "niri msg action power-off-monitors && hyprlock && systemctl suspend"; }
+    Mod+Alt+P  hotkey-overlay-title="锁屏并休眠 Lock and suspend" { spawn "~/.config/niri/scripts/lock-suspend"; }
 
 }

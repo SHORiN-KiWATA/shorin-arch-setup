@@ -17,7 +17,6 @@ fi
 check_root
 
 # 初始化安装验证文件
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 # =======================================================================
@@ -40,37 +39,38 @@ check_dm_conflict
 # =======================================================================
 
 log "Granting temporary sudo privileges..."
-SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
-echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
-chmod 440 "$SUDO_TEMP_FILE"
-
-cleanup_sudo() {
-    if [[ -f "$SUDO_TEMP_FILE" ]]; then
-        rm -f "$SUDO_TEMP_FILE"
-        log "Security: Temporary sudo privileges revoked."
-    fi
-}
-trap cleanup_sudo EXIT INT TERM
+grant_temp_sudo
 
 # =======================================================================
 # Execution Phase
 # =======================================================================
 
-AUR_HELPER="paru"
-
 # --- 1. Dotfiles ---
 section "Minimal Niri" "Dotfiles"
-force_copy "$PARENT_DIR/minimal-niri-dotfiles/." "$HOME_DIR"
+force_copy "$PARENT_DIR/minimal-niri-dotfiles/." "$HOME_DIR" || exit 1
 
 # --- 2. Bookmarks ---
+# 文件管理器侧边栏的书签，只在不存在时创建，重复运行时不改动用户自己的
 BOOKMARKS_FILE="$HOME_DIR/.config/gtk-3.0/bookmarks"
-if [[ -f "$BOOKMARKS_FILE" ]]; then
-    as_user sed -i "s/shorin/$TARGET_USER/g" "$BOOKMARKS_FILE"
+if [[ ! -e "$BOOKMARKS_FILE" ]]; then
+    {
+        for name in DOCUMENTS PICTURES VIDEOS MUSIC DOWNLOAD; do
+            # 没有设置的文件夹，得到的是家目录
+            dir=$(as_user xdg-user-dir "$name")
+            dir="${dir%/}"
+            [[ -d "$dir" && "$dir" != "$HOME_DIR" ]] || continue
+            # 书签里的地址要转义，例如空格写成 %20
+            uri=$(as_user env LC_ALL=C gio info -a standard::name "$dir" | sed -n 's/^uri: //p')
+            echo "$uri ${dir##*/}"
+        done
+        echo "file://$HOME_DIR/.config .config"
+        echo "file://$HOME_DIR/.local"
+    } | as_user tee "$BOOKMARKS_FILE" >/dev/null
 fi
+as_user sed -i "s#/home/shorin#$HOME_DIR#g" "$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"
 
 # --- 3. Niri output.kdl ---
 OUTPUT_KDL="$HOME_DIR/.config/niri/output.kdl"
-# 注意: DOTFILES_REPO 需确保在 00-utils.sh 或外部已定义
 if [[ "$TARGET_USER" != "shorin" ]]; then
     as_user touch "$OUTPUT_KDL"
 else
@@ -79,28 +79,22 @@ fi
 
 # --- 4. Core Components ---
 section "Minimal Niri" "Core Components"
-NIRI_PKGS=(linuxqq-wayland-fix-git niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland)
-echo "${NIRI_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${NIRI_PKGS[@]}"
+NIRI_PKGS=(niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
+install_desktop_pkgs "${NIRI_PKGS[@]}"
 
 # --- 5. Terminal ---
 section "Minimal Niri" "Terminal"
-TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat)
-echo "${TERMINAL_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TERMINAL_PKGS[@]}"
+TERMINAL_PKGS=(fish foot ttf-googlesanscode-nerd ttf-maplemono-nf-cn starship eza zoxide imagemagick jq bat yazi)
+install_desktop_pkgs "${TERMINAL_PKGS[@]}"
 
 # --- 6. File Manager ---
 section "Minimal Niri" "File Manager"
-FM_PKGS1=(ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow)
+FM_PKGS1=(ffmpegthumbnailer gvfs-smb file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow)
 FM_PKGS2=(xdg-desktop-portal-gtk thunar tumbler poppler-glib thunar-archive-plugin thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf)
-echo "${FM_PKGS1[*]}" >> "$VERIFY_LIST"
-echo "${FM_PKGS2[*]}" >> "$VERIFY_LIST"
+install_desktop_pkgs "${FM_PKGS1[@]}"
+install_desktop_pkgs "${FM_PKGS2[@]}"
 
-exe pacman -S --noconfirm --needed "${FM_PKGS1[@]}"
-exe pacman -S --noconfirm --needed "${FM_PKGS2[@]}"
-
-echo "xdg-terminal-exec" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed xdg-terminal-exec
+install_desktop_pkgs xdg-terminal-exec
 
 # 修复：如果不包含 foot，则追加
 XDG_TERMS_LIST="$HOME_DIR/.config/xdg-terminals.list"
@@ -111,17 +105,40 @@ if ! grep -qs "foot" "$XDG_TERMS_LIST"; then
     chown "$TARGET_USER:" "$XDG_TERMS_LIST" 2>/dev/null || true
 fi
 
-sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal foot
-# 注意: 确保 configure_nautilus_user 在 00-utils.sh 中已定义
+# Nautilus 右键菜单里的「在此处打开终端」，没有也不影响使用
+install_optional_pkgs nautilus-open-any-terminal
+if pacman -T nautilus-open-any-terminal >/dev/null; then
+    as_user dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal foot
+fi
 configure_nautilus_user
 
 # --- 7. Tools ---
 section "Minimal Niri" "Tools"
-TOOLS_PKGS=(imv cliphist opencode wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
-echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
-exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}"
+TOOLS_PKGS=(imv cliphist wl-clipboard shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty)
+install_desktop_pkgs "${TOOLS_PKGS[@]}"
+# 没有也不影响使用桌面，装不上只警告
+OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
+install_optional_pkgs "${OPTIONAL_PKGS[@]}"
 
-as_user shorin link
+# --- GTK 主题 ---
+# 用户自己设置过主题时不改。Thunar 的样式用到 adw-gtk3 才有的颜色，在其他主题下侧栏会看不清，所以只给 adw-gtk3 用
+if [[ -z "$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)$(as_user dconf read /org/gnome/desktop/interface/color-scheme)" ]]; then
+    as_user dbus-run-session gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark
+    as_user dbus-run-session gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+fi
+CURRENT_GTK_THEME=$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)
+GTK_CSS="$HOME_DIR/.config/gtk-3.0/gtk.css"
+if [[ "$CURRENT_GTK_THEME" == *adw-gtk3* ]]; then
+    force_copy "$PARENT_DIR/resources/minimal-gtk-3.0/." "$HOME_DIR/.config/gtk-3.0"
+elif cmp -s "$PARENT_DIR/resources/minimal-gtk-3.0/gtk.css" "$GTK_CSS"; then
+    # 以前部署的，用户后来换了主题。内容改过的不动
+    log "Removing the Thunar style, because it only works with the adw-gtk3 theme."
+    exe as_user rm -f "$GTK_CSS"
+fi
+
+disable_panel_services
+
+as_user shorin link || exit 1
 
 # --- 8. Flatpak Overrides ---
 if command -v flatpak &>/dev/null; then
@@ -130,7 +147,10 @@ if command -v flatpak &>/dev/null; then
     as_user flatpak override --user --filesystem="$HOME_DIR/.themes"
     as_user flatpak override --user --filesystem=xdg-config/gtk-4.0
     as_user flatpak override --user --filesystem=xdg-config/gtk-3.0
-    as_user flatpak override --user --env=GTK_THEME=adw-gtk3-dark
+    # 用户换过主题时不改
+    if [[ "$CURRENT_GTK_THEME" == "'adw-gtk3-dark'" ]]; then
+        as_user flatpak override --user --env=GTK_THEME=adw-gtk3-dark
+    fi
     as_user flatpak override --user --filesystem=xdg-config/fontconfig
 fi
 run_hide_desktop_file
@@ -139,13 +159,9 @@ force_copy "$PARENT_DIR/resources/Minimal-Niri使用方法.txt" "$HOME_DIR"
 
 section "Final" "Cleanup & Boot Configuration"
 
-log "Cleaning up legacy TTY autologin configs..."
-rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
-
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
-    warn "You will need to start your session manually from the TTY."
 else
     setup_ly
 fi

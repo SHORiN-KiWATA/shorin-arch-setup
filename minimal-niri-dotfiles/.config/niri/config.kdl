@@ -31,8 +31,6 @@ environment {
     QS_ICON_THEME "Adwaita"
     // GTK软件使用的渲染器，可以解决n卡双显卡导致的GTK应用启动缓慢问题，AMD或Intel单显卡不需要这行设置可以注释掉
     GSK_RENDERER "gl"
-    // 默认文本编辑器
-    EDITOR "vim"
     
 }
 
@@ -171,10 +169,10 @@ overview {
 // which may be more convenient to use.
 // See the binds section below for more ipawn examples.
 
+// 把上面设置的语言也告诉D-Bus和systemd，不然由它们启动的窗口（例如选择文件的窗口）还是系统的语言
+spawn-at-startup "dbus-update-activation-environment" "--systemd" "LANG" "LANGUAGE" "LC_CTYPE"
 // 询问管理员权限功能（身份验证）
 spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
-// 屏幕分享、录屏相关的环境设置,如果屏幕分享出异常的话可以开启
- spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=niri & /usr/lib/xdg-desktop-portal-gnome"
 // GNOME tracker修复
 spawn-sh-at-startup "systemctl --user set-environment XDG_SESSION_CLASS=user"
 spawn-at-startup "foot" "-s"
@@ -187,7 +185,7 @@ spawn-at-startup "waybar"
 // 剪贴板守护进程
 	//cliphist
 spawn-at-startup "wl-paste" "--watch" "cliphist" "store"
-// 闲置时自动熄屏锁屏睡眠的脚本，说实话这东西毫无用处，super+alt+P可以熄屏休眠
+// 闲置时自动熄屏锁屏睡眠的脚本，说实话这东西毫无用处，super+alt+P可以锁屏并休眠
 // spawn-at-startup "~/.config/niri/scripts/swayidle.sh"
 // 自动开启护眼模式,经纬度设置位置
 spawn-at-startup "~/.config/niri/scripts/toggle-wlsunset"

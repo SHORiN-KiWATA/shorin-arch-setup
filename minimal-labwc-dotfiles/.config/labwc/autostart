@@ -1,3 +1,6 @@
+# 把 environment 里的语言也告诉 D-Bus 和 systemd，不然由它们启动的窗口（例如选择文件的窗口）还是系统的语言。
+# 要排在最前面，而且末尾不加 &，等它完成才启动下面的程序
+dbus-update-activation-environment --systemd LANG
 
 fcitx5 -d  &
 
