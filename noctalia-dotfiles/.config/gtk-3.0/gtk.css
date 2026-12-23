@@ -1,1 +1,44 @@
 @import url("noctalia.css");
+
+/* Thunar：侧栏、工具栏和状态栏连成一片，文件区是嵌在里面的一张圆角卡片。删掉下面的内容就还原，第一行的 @import 要留着。 */
+
+/* Thunar 画选中的文件时直接取这两个颜色，原来是实心的强调色，上面的字看不清。 */
+@define-color theme_selected_bg_color mix(@view_bg_color, @accent_bg_color, 0.28);
+@define-color theme_unfocused_selected_bg_color mix(@view_bg_color, @accent_bg_color, 0.18);
+
+.thunar, .thunar toolbar, .thunar .sidebar, .thunar .sidebar .view, .thunar statusbar, .thunar paned, .thunar notebook, .thunar notebook > header {
+    background-color: mix(@headerbar_bg_color, @accent_bg_color, 0.06);
+    border: none;
+    box-shadow: none;
+}
+.thunar toolbar { padding: 8px 8px 6px; }
+.thunar toolbar button { border-radius: 10px; min-width: 32px; min-height: 32px; padding: 0; margin: 0 1px; }
+.thunar toolbar entry { border-radius: 12px; min-height: 36px; }
+
+/* 侧栏：选中的底色两边各留 8 像素，左边有 6 像素来自侧栏自己。边框是透明的，只用来把底色
+   往里收；圆角写成“横 / 竖”，减掉边框以后正好都是 10。小标题也算一行，所以鼠标指着时不变色。 */
+.thunar .sidebar { padding-left: 6px; }
+/* 这里的留白会用到每一行里，上下要一样，图标和文字才在底色的正中。 */
+.thunar .sidebar .view { padding: 4px 0; -GtkTreeView-vertical-separator: 4; -GtkTreeView-horizontal-separator: 0; }
+.thunar .sidebar .view:hover { background: none; }
+.thunar .sidebar .view:selected {
+    background-color: alpha(@accent_bg_color, 0.2);
+    background-clip: padding-box;
+    border: solid transparent;
+    border-width: 1px 8px 1px 2px;
+    border-radius: 12px 18px 18px 12px / 11px;
+    color: @window_fg_color;
+}
+.thunar paned > separator { background: none; min-width: 1px; border: none; }
+
+.thunar .standard-view { border: none; margin-right: 8px; }
+.thunar .standard-view .view { border: none; border-radius: 14px; }
+/* 拖动时的选框也算在 .view 里，要单独写回来。 */
+.thunar .standard-view .view.rubberband, .thunar .standard-view rubberband {
+    background-color: alpha(@accent_bg_color, 0.2);
+    border: 1px solid @accent_bg_color;
+    border-radius: 0;
+}
+.thunar .standard-view treeview.view, .thunar .standard-view treeview.view:selected { border-radius: 0; }
+
+.thunar statusbar { font-size: 0.9em; opacity: 0.7; }
