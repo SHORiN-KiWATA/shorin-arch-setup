@@ -101,7 +101,7 @@ else
                 --bind 'load:select-all' \
                 --bind 'ctrl-a:select-all,ctrl-d:deselect-all,j:down,k:up' \
                 --info=inline \
-                --header="[TAB] TOGGLE | [ENTER] INSTALL | [CTRL-D] DE-ALL | [CTRL-A] SE-ALL" \
+                --header=$'[TAB] TOGGLE | [ENTER] INSTALL | [CTRL-D] DE-ALL | [CTRL-A] SE-ALL\n[ESC] or [CTRL-C] INSTALL NOTHING' \
                 --preview "echo {} | cut -f2 -d$'\t' | sed 's/^# //'" \
                 --preview-window=down:45%:wrap:border-up \
                 --color=dark \
