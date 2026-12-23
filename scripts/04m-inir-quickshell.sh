@@ -49,8 +49,10 @@ cleanup() {
     fi
     # setup 还没有写入自己的 niri 配置就停下时，把用户原来的移回去，面板也恢复成原来的。
     # setup 在写入配置之前就启用了 inir.service，留着会和原来的面板同时出现。
-    # 看 config.kdl 而不看目录：DMS 还在运行时，改一次布局就会重新建出这个目录，里面只有它刚写的文件。
-    if [[ -n "$NIRI_BACKUP_DIR" && ! -e "$NIRI_CONFIG_DIR/config.kdl" ]]; then
+    # 看 setup 最后写的 90-user-extra.kdl：它先写 config.kdl，再写 config.d 里的文件，正好在中间停下时，config.kdl
+    # 引用的文件还不全。也不能看目录：DMS 还在运行时，改一次布局就会重新建出它，里面只有 DMS 刚写的文件。
+    # 上游以后改了这个文件名的话，没有装完时每次都会还原，原来的桌面仍然能用。装完之后 NIRI_BACKUP_DIR 会清空，不会还原。
+    if [[ -e "$NIRI_BACKUP_DIR/niri" && ! -e "$NIRI_CONFIG_DIR/config.d/90-user-extra.kdl" ]]; then
         log "Restoring your previous niri config and panel..."
         if [[ -e "$NIRI_CONFIG_DIR" ]]; then
             exe as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/niri.new"
@@ -95,6 +97,7 @@ if ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CON
         NIRI_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config"
         if ! { as_user mkdir -p "$NIRI_BACKUP_DIR" && as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/"; }; then
             error "Failed to move $NIRI_CONFIG_DIR to $NIRI_BACKUP_DIR."
+            NIRI_BACKUP_DIR=""
             exit 1
         fi
         log "Your previous niri config was moved to $NIRI_BACKUP_DIR/niri"
@@ -126,6 +129,9 @@ if [[ ! -e "$NIRI_WANTS_DIR/inir.service" ]]; then
     error "inir.service is not enabled for niri, so iNiR would not start after login."
     exit 1
 fi
+
+# iNiR 已经装好，后面的步骤失败时不再还原原来的桌面
+NIRI_BACKUP_DIR=""
 
 # ==============================================================================
 #  autosatrt
