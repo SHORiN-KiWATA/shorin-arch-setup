@@ -202,16 +202,28 @@ if [ ${#APPS[@]} -gt 0 ]; then
         # yay's exit code is not enough: it skips targets that do not exist and still
         # returns 0, and one failed AUR package makes it fail although the rest got
         # installed. Check every package instead.
+        MISSING=()
         for pkg in "${APP_QUEUE[@]}"; do
-            pacman -Qi "$pkg" &>/dev/null && continue
+            pacman -Qi "$pkg" &>/dev/null || MISSING+=("$pkg")
+        done
 
-            if [ "$INTERRUPTED" = false ]; then
-                warn "'$pkg' is not installed. Retrying..."
-                exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
+        # Retry one by one. Finish the system upgrade first: installing new packages on
+        # a system that is not upgraded is a partial upgrade.
+        if [ ${#MISSING[@]} -gt 0 ] && [ "$INTERRUPTED" = false ]; then
+            if exe pacman -Su --noconfirm; then
+                for pkg in "${MISSING[@]}"; do
+                    [ "$INTERRUPTED" = true ] && break
+                    warn "'$pkg' is not installed. Retrying..."
+                    exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
+                done
                 [ "$INTERRUPTED" = true ] && wait_for_pacman
-                pacman -Qi "$pkg" &>/dev/null && continue
+            else
+                warn "The system upgrade failed. Not retrying the missing packages."
             fi
+        fi
 
+        for pkg in "${MISSING[@]}"; do
+            pacman -Qi "$pkg" &>/dev/null && continue
             error "Failed to install: $pkg"
             FAILED_PACKAGES+=("$pkg")
         done
