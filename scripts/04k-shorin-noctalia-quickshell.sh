@@ -66,8 +66,19 @@ fi
 # Nautilus 配置
 log "Applying Nautilus bugfixes and bookmarks..."
 configure_nautilus_user
-# bookmarks修复
-as_user sed -i "s/shorin/$TARGET_USER/g" "$HOME_DIR/.config/gtk-3.0/bookmarks"
+# 文件管理器侧边栏的书签，只在不存在时创建，重复运行时不改动用户自己的
+BOOKMARKS_FILE="$HOME_DIR/.config/gtk-3.0/bookmarks"
+if [ ! -e "$BOOKMARKS_FILE" ]; then
+    as_user tee "$BOOKMARKS_FILE" >/dev/null << EOF
+file://$HOME_DIR/Documents Documents
+file://$HOME_DIR/Pictures Pictures
+file://$HOME_DIR/Videos Videos
+file://$HOME_DIR/Music Music
+file://$HOME_DIR/Downloads Downloads
+file://$HOME_DIR/.config .config
+file://$HOME_DIR/.local
+EOF
+fi
 as_user sed -i "s#/home/shorin#$HOME_DIR#g" "$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"
 
 
