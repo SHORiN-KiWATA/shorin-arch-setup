@@ -3,9 +3,8 @@
 # ==============================================================================
 # Script: 05-verify-desktop.sh
 # Description:
-#   1. 黑盒环境启发式验证 (dms / quickshell)。
-#   2. 显式包发货单对账 (pacman -T)。
-#   3. 用户配置文件/软链接部署完整性验证。
+#   1. 软件包清单核对 (pacman -T)，清单由桌面模块写入。
+#   2. 用户配置文件/软链接部署完整性验证。
 #   一旦任何一环发现缺失，立即中断并退出 (exit 1)。
 # ==============================================================================
 
@@ -17,36 +16,7 @@ VERIFY_LIST="/tmp/shorin_install_verify.list"
 section "Verification" "Auditing System State"
 
 # ==============================================================================
-# 1. 特殊环境启发式验证 (仅针对 Shorin DMS 系列)
-# ==============================================================================
-
-# if [[ "$DESKTOP_ENV" == "shorindms" || "$DESKTOP_ENV" == "shorindmsgit" ]]; then
-#     log "Performing specialized heuristic checks for DMS blackbox..."
-#     DMS_ERRORS=0
-
-#     if ! command -v quickshell &>/dev/null && ! pacman -Qq | grep -q "quickshell"; then
-#         echo -e "   \033[1;31m->\033[0m \033[1;33mquickshell (or related package)\033[0m is MISSING!"
-#         DMS_ERRORS=1
-#     fi
-
-#     if ! command -v dms &>/dev/null && ! pacman -Qq | grep -q "dms-shell"; then
-#         echo -e "   \033[1;31m->\033[0m \033[1;33mdms-shell (or related package)\033[0m is MISSING!"
-#         DMS_ERRORS=1
-#     fi
-
-#     if [ "$DMS_ERRORS" -ne 0 ]; then
-#         echo ""
-#         error "DMS CORE VALIDATION FAILED!"
-#         write_log "FATAL" "DMS heuristic validation failed. quickshell or dms-shell is missing."
-#         echo -e "   ${H_YELLOW}>>> Exiting installer. The official DMS script might have failed. ${NC}"
-#         exit 1
-#     else
-#         success "DMS core components verified."
-#     fi
-# fi
-
-# ==============================================================================
-# 2. 清单统实验证 (发货单对账)
+# 1. 软件包清单核对
 # ==============================================================================
 if [ -f "$VERIFY_LIST" ]; then
     mapfile -t CHECK_PKGS < <(cat "$VERIFY_LIST" | tr ' ' '\n' | sed '/^[[:space:]]*$/d' | sort -u)
@@ -75,7 +45,7 @@ if [ -f "$VERIFY_LIST" ]; then
 fi
 
 # ==============================================================================
-# 3. 配置文件部署验证 (Dotfiles Audit)
+# 2. 配置文件部署验证 (Dotfiles Audit)
 # ==============================================================================
 log "Identifying target user for config audit..."
 detect_target_user
@@ -107,11 +77,18 @@ else
             check_config_exists "$HOME_DIR/.config/matugen"
             check_config_exists "$HOME_DIR/.config/waypaper"
         ;;
-        shorindms|shorindmsgit)
-            check_config_exists "$HOME_DIR/.config/niri/dms"
+        shorindmsgit)
+            check_config_exists "$HOME_DIR/.config/niri/config.kdl"
         ;;
-        hyprniri)
-            check_config_exists "$HOME_DIR/.config/hypr"
+        end4)
+            check_config_exists "$HOME_DIR/.config/hypr/hyprland.lua"
+            check_config_exists "$HOME_DIR/.config/quickshell/ii"
+        ;;
+        caelestia)
+            check_config_exists "$HOME_DIR/.config/hypr/hyprland.lua"
+        ;;
+        inir)
+            check_config_exists "$HOME_DIR/.config/niri/config.kdl"
         ;;
         *)
             log "No specific config checks mapped for $DESKTOP_ENV. Skipping."
