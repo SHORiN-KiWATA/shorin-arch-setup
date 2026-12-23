@@ -25,8 +25,12 @@ fi
 # (02a-user.sh clears it on a fresh run).
 cleanup() {
     rm -f /etc/sudoers.d/99_shorin_installer_temp
+    # What went wrong in an unfinished step is repeated or solved in the next run, so the
+    # summary at the end leaves it out
+    [ ! -f "$TEMP_LOG_FILE" ] || sed -i -E "$((LOG_DONE + 1)),\$ s/ \[(WARN|ERROR)\] / [\1 (UNFINISHED STEP)] /" "$TEMP_LOG_FILE"
     tput cnorm
 }
+LOG_DONE=$(wc -l < "$TEMP_LOG_FILE")
 trap cleanup EXIT
 
 # --- Environment ---
@@ -435,6 +439,7 @@ for module in "${MODULES[@]}"; do
         # The check runs every time: a resumed run may install another desktop
         if [ "$module" != "05-verify-desktop.sh" ]; then echo "$module" >> "$STATE_FILE"; fi
         success "Module $module completed."
+        LOG_DONE=$(wc -l < "$TEMP_LOG_FILE")
     elif [ $exit_code -eq 130 ]; then
         echo ""
         log "Script interrupted by user (Ctrl+C)."
@@ -494,29 +499,28 @@ echo ""
 if [ -f "$STATE_FILE" ]; then rm "$STATE_FILE"; fi
 
 log "Archiving log..."
-if [ -f "/tmp/shorin_install_user" ]; then
-    FINAL_USER=$(cat /tmp/shorin_install_user)
-else
-    FINAL_USER=$(awk -F: '$3 == 1000 {print $1}' /etc/passwd)
-fi
+FINAL_LOG="$HOME_DIR/Documents/log-shorin-arch-setup.txt"
+as_user mkdir -p "$HOME_DIR/Documents"
+as_user cp -f "$TEMP_LOG_FILE" "$FINAL_LOG"
 
-if [ -n "$FINAL_USER" ]; then
-    FINAL_DOCS="/home/$FINAL_USER/Documents"
-    mkdir -p "$FINAL_DOCS"
-    if [ -f "${TEMP_LOG_FILE:-/tmp/shorin.log}" ]; then
-        cp "${TEMP_LOG_FILE:-/tmp/shorin.log}" "$FINAL_DOCS/log-shorin-arch-setup.txt"
-        chown -R "$FINAL_USER:$FINAL_USER" "$FINAL_DOCS"
-        echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_DOCS/log-shorin-arch-setup.txt${NC}"
-    fi
+ISSUES=$(sed -nE 's/^\[[^]]*\] \[(WARN|ERROR)\] /   - /p' "$TEMP_LOG_FILE" | awk '!seen[$0]++')
+REBOOT_DELAY=10
+if [ -n "$ISSUES" ]; then
+    REBOOT_DELAY=60
+    echo -e "   ${WARN} ${H_YELLOW}These messages need your attention:${NC}"
+    echo "$ISSUES"
+    echo ""
 fi
+echo -e "   ${H_BLUE}●${NC} Log Saved     : ${BOLD}$FINAL_LOG${NC}"
+rm -f "$TEMP_LOG_FILE"
 
 echo ""
 echo -e "${H_YELLOW}>>> System requires a REBOOT.${NC}"
 
 while read -r -t 0; do read -r; done
 
-for i in {10..1}; do
-    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press 'n' to cancel)${NC}"
+for ((i = REBOOT_DELAY; i > 0; i--)); do
+    echo -ne "\r   ${DIM}Auto-rebooting in ${i}s... (Press 'n' to cancel) ${NC}"
     
     read -t 1 -n 1 input
     if [ $? -eq 0 ]; then
