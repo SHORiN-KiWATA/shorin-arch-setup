@@ -244,8 +244,6 @@ if pacman -Qi virt-manager &>/dev/null && ! systemd-detect-virt -q; then
   # 2. 添加用户组 (需要重新登录生效)
   log "Adding $TARGET_USER to libvirt group..."
   usermod -a -G libvirt "$TARGET_USER"
-  # 同时添加 kvm 和 input 组以防万一
-  usermod -a -G kvm,input "$TARGET_USER"
 
   # 3. 开启服务
   log "Enabling libvirtd service..."
