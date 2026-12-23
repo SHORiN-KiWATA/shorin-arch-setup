@@ -282,7 +282,7 @@ select_flathub_mirror() {
     local names=(
         "SJTU (Shanghai Jiao Tong)"
         "USTC (Univ of Sci & Tech of China)"
-        "FlatHub Offical"
+        "Flathub Official"
     )
     
     local urls=(
@@ -466,61 +466,19 @@ run_hide_desktop_file() {
     echo "图标隐藏完成！"
 }
 
+# 双显卡且有 NVIDIA 时，让 GTK4 软件用 OpenGL 渲染。
+# GTK4 默认用 Vulkan，并且选枚举到的第一个设备，双显卡笔记本上通常是 NVIDIA：
+# 每次打开 Nautilus 等软件都要先唤醒独显，启动很慢（gitlab.gnome.org/GNOME/gtk/-/issues/6689）。
+# environment.d 由 systemd 用户实例读取。Nautilus 由 D-Bus 启动，不看 .desktop 里的 Exec，所以写在这里。
 configure_nautilus_user() {
-    local sys_file="/usr/share/applications/org.gnome.Nautilus.desktop"
-    local user_dir="$HOME_DIR/.local/share/applications"
-    local user_file="$user_dir/org.gnome.Nautilus.desktop"
+    local env_conf_dir="$HOME_DIR/.config/environment.d"
+    local gpus
+    gpus=$(lspci -d ::03xx)
     
-    # 1. 检查系统文件是否存在
-    if [ -f "$sys_file" ]; then
-        
-        local need_modify=0
-        local env_vars="env"
-        
-        # --- 逻辑 2: 双显卡 NVIDIA 检测 (GSK 渲染修复) ---
-        local gpu_count=$(lspci | grep -E -i "vga|3d" | wc -l)
-        local has_nvidia=$(lspci | grep -E -i "nvidia" | wc -l)
-        
-        if [ "$gpu_count" -gt 1 ] && [ "$has_nvidia" -gt 0 ]; then
-            # 叠加 GSK 渲染变量
-            env_vars="$env_vars GSK_RENDERER=gl"
-            need_modify=1
-            log "检测到双显卡 NVIDIA，准备注入 GSK_RENDERER=gl"
-            
-            # 额外操作: 创建 gsk.conf
-            local env_conf_dir="$HOME_DIR/.config/environment.d"
-            if [ ! -f "$env_conf_dir/gsk.conf" ]; then
-                mkdir -p "$env_conf_dir"
-                echo "GSK_RENDERER=gl" > "$env_conf_dir/gsk.conf"
-                # 修复权限
-                if [ -n "$TARGET_USER" ]; then
-                    chown -R "$TARGET_USER" "$env_conf_dir"
-                fi
-                log "已添加用户级环境变量配置: $env_conf_dir/gsk.conf"
-            fi
-        fi
-        
-        # --- 3. 执行修改 (如果命中了任意一个逻辑) ---
-        if [ "$need_modify" -eq 1 ]; then
-            
-            # 准备目录并复制
-            mkdir -p "$user_dir"
-            cp "$sys_file" "$user_file"
-            
-            # 修复所有者
-            if [ -n "$TARGET_USER" ]; then
-                chown "$TARGET_USER" "$user_file"
-            fi
-            
-            # 修改 Desktop 文件
-            # env_vars 此时可能是:
-            # - "env" (无附加变量)
-            # - "env GSK_RENDERER=gl" (仅双显卡)
-            sed -i "s|^Exec=|Exec=$env_vars |" "$user_file"
-            
-            log "已生成 Nautilus 用户配置: $user_file (参数: $env_vars)"
-            
-        fi
+    if [ "$(wc -l <<<"$gpus")" -gt 1 ] && grep -qi nvidia <<<"$gpus" && [ ! -f "$env_conf_dir/gsk.conf" ]; then
+        as_user mkdir -p "$env_conf_dir"
+        echo "GSK_RENDERER=gl" | as_user tee "$env_conf_dir/gsk.conf" >/dev/null
+        log "检测到双显卡 NVIDIA，已写入 $env_conf_dir/gsk.conf (GSK_RENDERER=gl)"
     fi
 }
 
