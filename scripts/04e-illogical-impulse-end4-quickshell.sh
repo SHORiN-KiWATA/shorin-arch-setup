@@ -115,12 +115,7 @@ INSTALLER_SCRIPT="/tmp/end4_install.sh"
 II_URL="https://ii.clsty.link/get"
 
 log "Downloading Illogical Impulse installer wrapper..."
-# 上次中断留下的文件属于目标用户，fs.protected_regular 不允许 root 在 /tmp 里覆盖它，所以先删除
-rm -f "$INSTALLER_SCRIPT"
 if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
-    
-    chmod +x "$INSTALLER_SCRIPT"
-    chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
     # 从这里开始会改动系统。安装完成之前退出，都由 cleanup 恢复原来的桌面。
     PKGS_BEFORE=$(pacman -Q)
@@ -168,7 +163,7 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     #   --skip-sysupdate  跳过 pacman -Syu（它没有 --noconfirm），install.sh 开头已经更新过系统
     #   --skip-plasmaintg 不装 plasma-browser-integration；上游询问时默认不装，--force 却会装上
     #   --skip-allsetups、--skip-allfiles 只装软件包
-    as_user env -C "$HOME_DIR" "${END4_ENV[@]}" "$INSTALLER_SCRIPT" "$END4_DIR" -- \
+    as_user env -C "$HOME_DIR" "${END4_ENV[@]}" bash "$INSTALLER_SCRIPT" "$END4_DIR" -- \
         --force --skip-sysupdate --skip-plasmaintg --skip-allsetups --skip-allfiles || end4_failed
     rm -f "$INSTALLER_SCRIPT"
     # 上游出错时用户可以选「忽略并继续」，所以再确认桌面的核心确实装上了
