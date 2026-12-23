@@ -337,6 +337,8 @@ sudo -u $TARGET_USER mkdir -p $HOME_DIR/.config
 log "Copying dotfiles..."
 if [ -d "$GNOME_DOTFILES_DIR" ]; then
     force_copy "$GNOME_DOTFILES_DIR/." "$HOME_DIR"
+    # 旧版脚本以 root 身份复制，这两个文件属于 root。内容没变时 force_copy 不会重写它们
+    chown -h "$TARGET_USER:" "$HOME_DIR/.vimrc" "$HOME_DIR/.gtkrc-2.0"
 else
     warn "Dotfiles directory not found: $GNOME_DOTFILES_DIR"
 fi
