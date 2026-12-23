@@ -320,8 +320,11 @@ FF_GNOME_PKGS="gnome-browser-connector"
 install_pkgs $FF_GNOME_PKGS
 
 POL_DIR="/etc/firefox/policies"
-exe mkdir -p "$POL_DIR"
-echo '{
+if [ -e "$POL_DIR/policies.json" ]; then
+    log "$POL_DIR/policies.json already exists, leaving it unchanged."
+else
+    exe mkdir -p "$POL_DIR"
+    echo '{
   "policies": {
     "Extensions": {
       "Install": [
@@ -330,8 +333,9 @@ echo '{
     }
   }
 }' > "$POL_DIR/policies.json"
-exe chmod 755 "$POL_DIR" && exe chmod 644 "$POL_DIR/policies.json"
-log "Firefox policies updated."
+    exe chmod 755 "$POL_DIR" && exe chmod 644 "$POL_DIR/policies.json"
+    log "Firefox policies updated."
+fi
 
 #=================================================
 # Nautilus Fix
