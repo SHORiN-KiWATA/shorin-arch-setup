@@ -80,6 +80,11 @@ DMS_NIRI_INSTALLED="false"
 
 if command -v niri &>/dev/null; then
     DMS_NIRI_INSTALLED="true"
+    if [[ ! -f "$DMS_NIRI_CONFIG_FILE" ]]; then
+        error "FATAL: $DMS_NIRI_CONFIG_FILE not found. The DMS installer quit before deploying its niri config."
+        write_log "FATAL" "DMS niri config missing."
+        exit 1
+    fi
 else
     log "No Niri session detected; skipping compositor-specific DMS customizations."
 fi
