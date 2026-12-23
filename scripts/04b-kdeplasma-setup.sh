@@ -152,11 +152,7 @@ if [ -d "$DOTFILES_SOURCE" ]; then
     log "Deploying KDE configurations..."
     
     # 内容不同的旧文件由 force_copy 备份到 ~/shorin-backup-<时间>
-    if ! force_copy "$DOTFILES_SOURCE/." "$HOME_DIR"; then
-        error "Failed to deploy KDE dotfiles."
-        exit 1
-    fi
-    
+    force_copy "$DOTFILES_SOURCE/." "$HOME_DIR"
     success "KDE Dotfiles applied."
 else
     warn "Folder 'kde-dotfiles' not found in repo. Skipping config."
@@ -171,11 +167,8 @@ SOURCE_README="$PARENT_DIR/resources/必看-KDE使用方法.md"
 
 if [ -f "$SOURCE_README" ]; then
     log "Copying 必看-KDE使用方法.md..."
-    if force_copy "$SOURCE_README" "$HOME_DIR/Desktop"; then
-        success "Readme deployed."
-    else
-        warn "Could not copy 必看-KDE使用方法.md to the desktop."
-    fi
+    force_copy "$SOURCE_README" "$HOME_DIR/Desktop"
+    success "Readme deployed."
 else
     warn "resources/必看-KDE使用方法.md not found."
 fi
