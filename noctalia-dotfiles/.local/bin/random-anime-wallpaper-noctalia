@@ -140,24 +140,11 @@ rm -f "$RAW_PATH"
 # 不指定显示器时应用到所有显示器
 noctalia msg wallpaper-set "$FINAL_PATH"
 
-# --- 4. 钩子与清理 ---
-(
-    if [ -x "$HOME/.config/scripts/matugen-update.sh" ]; then
-        "$HOME/.config/scripts/matugen-update.sh" "$FINAL_PATH" > /dev/null || true
-    fi
-    
-    sleep 0.5
-    
-    if [ -x "$HOME/.config/scripts/niri_set_overview_blur_dark_bg.sh" ]; then
-        "$HOME/.config/scripts/niri_set_overview_blur_dark_bg.sh" > /dev/null || true
-    fi
-    
-    # 动态清理逻辑
-    if [ "$ENABLE_CLEANUP" = true ]; then
-        DELETE_START=$((KEEP_COUNT + 1))
-        # 这里的命名规范只包含时间戳，无特殊字符，xargs rm 是安全的
-        cd "$SAVE_DIR" && ls -t | tail -n +"$DELETE_START" | xargs -I {} rm -- {} 2>/dev/null || true
-    fi
-) &
+# --- 4. 清理旧壁纸 ---
+if [ "$ENABLE_CLEANUP" = true ]; then
+    DELETE_START=$((KEEP_COUNT + 1))
+    # 这里的命名规范只包含时间戳，无特殊字符，xargs rm 是安全的
+    cd "$SAVE_DIR" && ls -t | tail -n +"$DELETE_START" | xargs -I {} rm -- {} 2>/dev/null || true
+fi
 
 send_notify "Wallpaper Updated" "PNG applied successfully via Noctalia!"
