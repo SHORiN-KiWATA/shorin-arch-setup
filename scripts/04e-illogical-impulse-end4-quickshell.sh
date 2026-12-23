@@ -50,6 +50,23 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     chmod +x "$INSTALLER_SCRIPT"
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
+    # 其他桌面留下的包可能和 End4 的冲突，而上游用 --noconfirm 安装，遇到冲突就失败，所以先换掉。
+    # install_desktop_pkgs 在同一次事务里替换，下载失败时旧包还在。
+    for pkg in adw-gtk-theme ttf-material-symbols-variable; do
+        if [[ "$(pacman -Qq "$pkg" 2>/dev/null)" == "$pkg" ]]; then
+            log "Replacing $pkg with $pkg-git..."
+            install_desktop_pkgs "$pkg-git"
+        fi
+    done
+    # quickshell 由上游用 makepkg 编译，没法在同一次事务里换，只能先卸载。上游自己会卸载 quickshell-git。
+    if [[ "$(pacman -Qq quickshell 2>/dev/null)" == "quickshell" ]]; then
+        log "Removing quickshell, End4 builds its own version..."
+        if ! exe pacman -Rdd --noconfirm quickshell; then
+            error "Failed to remove quickshell."
+            exit 1
+        fi
+    fi
+    
     log "Executing End4 installer as user ($TARGET_USER)..."
     log "NOTE: The installer runs unattended. If a step fails, press Enter to retry it, or type e to exit. You may have to type e twice."
     

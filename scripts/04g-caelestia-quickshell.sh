@@ -43,6 +43,32 @@ section "Install" "Running Caelestia Installer"
 rm -f "$VERIFY_LIST"
 echo "caelestia-shell hyprland" >> "$VERIFY_LIST"
 
+INSTALLED_HYPRLAND=$(pacman -Qq hyprland 2>/dev/null)
+if [[ -n "$INSTALLED_HYPRLAND" && "$INSTALLED_HYPRLAND" != "hyprland" ]]; then
+    error "Caelestia installs hyprland, which conflicts with $INSTALLED_HYPRLAND."
+    log "Run 'sudo pacman -S hyprland' and answer y to replace $INSTALLED_HYPRLAND. Then run the installer again."
+    exit 1
+fi
+
+# Packages from another desktop can conflict with the ones Caelestia needs. It installs with --noconfirm and
+# fails on a conflict, so replace them first. "--ask 4" agrees to that in a single transaction: if the download
+# fails, the old package stays. install_desktop_pkgs would skip them, because the old one provides the same name.
+# $1: name that both packages provide, $2: the new package, $3...: more options
+replace_conflicting_pkg() {
+    local installed new="$2"
+    installed=$(pacman -Qq "$1" 2>/dev/null)
+    [[ -n "$installed" && "$installed" != "$new" ]] || return 0
+    log "Replacing $installed with $new..."
+    if ! exe as_user yay -S --noconfirm --ask 4 --needed --answerdiff=None --answerclean=None "${@:3}" "$new"; then
+        error "Failed to replace $installed with $new."
+        exit 1
+    fi
+}
+# Caelestia needs a current git version. The one End4 builds provides quickshell-git too, but is too old.
+replace_conflicting_pkg quickshell quickshell-git
+# A package from End4 depends on adw-gtk-theme-git by name, which would block the replacement.
+replace_conflicting_pkg adw-gtk-theme adw-gtk-theme --assume-installed adw-gtk-theme-git
+
 log "Installing the Caelestia CLI..."
 install_desktop_pkgs caelestia-cli
 
