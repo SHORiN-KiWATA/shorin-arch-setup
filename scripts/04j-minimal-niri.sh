@@ -66,7 +66,7 @@ fi
 
 # --- 4. Core Components ---
 section "Minimal Niri" "Core Components"
-NIRI_PKGS=(linuxqq-wayland-fix niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
+NIRI_PKGS=(niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
 install_desktop_pkgs "${NIRI_PKGS[@]}"
 
 # --- 5. Terminal ---
@@ -76,7 +76,7 @@ install_desktop_pkgs "${TERMINAL_PKGS[@]}"
 
 # --- 6. File Manager ---
 section "Minimal Niri" "File Manager"
-FM_PKGS1=(ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow)
+FM_PKGS1=(ffmpegthumbnailer gvfs-smb file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow)
 FM_PKGS2=(xdg-desktop-portal-gtk thunar tumbler poppler-glib thunar-archive-plugin thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf)
 install_desktop_pkgs "${FM_PKGS1[@]}"
 install_desktop_pkgs "${FM_PKGS2[@]}"
@@ -92,14 +92,20 @@ if ! grep -qs "foot" "$XDG_TERMS_LIST"; then
     chown "$TARGET_USER:" "$XDG_TERMS_LIST" 2>/dev/null || true
 fi
 
-sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal foot
+# Nautilus 右键菜单里的「在此处打开终端」，没有也不影响使用
+install_optional_pkgs nautilus-open-any-terminal
+if pacman -T nautilus-open-any-terminal >/dev/null; then
+    as_user dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal foot
+fi
 configure_nautilus_user
 
 # --- 7. Tools ---
 section "Minimal Niri" "Tools"
-TOOLS_PKGS=(imv cliphist opencode wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty shorin-proton-wrapper-git)
+TOOLS_PKGS=(imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty)
 install_desktop_pkgs "${TOOLS_PKGS[@]}"
-install_optional_pkgs thunar-smart-actions-git
+# 没有也不影响使用桌面，装不上只警告
+OPTIONAL_PKGS=(linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
+install_optional_pkgs "${OPTIONAL_PKGS[@]}"
 
 # --- GTK 主题 ---
 # 用户自己设置过主题时不改。Thunar 的样式用到 adw-gtk3 才有的颜色，在其他主题下侧栏会看不清，所以只给 adw-gtk3 用

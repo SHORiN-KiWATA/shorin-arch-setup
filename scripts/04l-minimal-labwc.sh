@@ -82,9 +82,11 @@ fi
 
 # --- 7. Tools ---
 section "Minimal Labwc" "Tools"
-TOOLS_PKGS=(linuxqq-wayland-fix imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode shorin-proton-wrapper-git)
+TOOLS_PKGS=(imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp)
 install_desktop_pkgs "${TOOLS_PKGS[@]}"
-install_optional_pkgs thunar-smart-actions-git
+# 没有也不影响使用桌面，装不上只警告
+OPTIONAL_PKGS=(linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
+install_optional_pkgs "${OPTIONAL_PKGS[@]}"
 
 # --- GTK 主题 ---
 # 用户自己设置过主题时不改。Thunar 的样式用到 adw-gtk3 才有的颜色，在其他主题下侧栏会看不清，所以只给 adw-gtk3 用
