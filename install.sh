@@ -464,16 +464,17 @@ done
 section "Completion" "System Cleanup"
 
 log "Cleaning Pacman/Yay cache..."
-exe pacman -Sc --noconfirm
-
-detect_target_user
-
+# Left by interrupted downloads. First, because "pacman -Sc" prints an error for each of them.
 for dir in /var/cache/pacman/pkg/download-*/; do
     if [ -d "$dir" ]; then
         echo "Found residual directory: $dir, cleaning up..."
         rm -rf "$dir"
     fi
 done
+
+exe pacman -Sc --noconfirm
+
+detect_target_user
 
 rm -f "$VERIFY_LIST"
 
