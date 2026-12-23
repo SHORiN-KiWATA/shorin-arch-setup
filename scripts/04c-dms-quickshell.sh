@@ -190,9 +190,6 @@ MISSING_COMPONENTS=()
 if ! command -v dms &>/dev/null ; then
     MISSING_COMPONENTS+=("dms")
 fi
-if ! command -v quickshell &>/dev/null; then
-    MISSING_COMPONENTS+=("quickshell")
-fi
 
 if [[ ${#MISSING_COMPONENTS[@]} -gt 0 ]]; then
     error "FATAL: Official DMS installer failed to provide core binaries!"
