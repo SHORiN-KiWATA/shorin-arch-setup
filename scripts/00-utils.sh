@@ -439,6 +439,20 @@ install_desktop_pkgs() {
     fi
 }
 
+# 用法: disable_panel_services
+# 给 niri 桌面脚本用，在开头调用。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
+# 配置不会让它们停下，新桌面会同时出现两个面板。
+disable_panel_services() {
+    local unit
+    for unit in inir.service dms.service; do
+        unit="$HOME_DIR/.config/systemd/user/niri.service.wants/$unit"
+        if [ -L "$unit" ]; then
+            log "Disabling the panel of the previous desktop: $(basename "$unit")"
+            exe rm -f "$unit"
+        fi
+    done
+}
+
 
 hide_desktop_file() {
     local source_file="$1"
