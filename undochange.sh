@@ -3,9 +3,11 @@
 # ==============================================================================
 # undochange.sh - Emergency System Rollback Tool (Btrfs Assistant Edition)
 # ==============================================================================
-# Usage: sudo ./undochange.sh
-# Description: Reverts system to "Before Shorin Setup" using btrfs-assistant
-#              This performs a Subvolume Rollback, not just a file diff undo.
+# Usage: shorin-undochange      -> "Before Shorin Setup"
+#        shorin-de-undochange   -> "Before Desktop Environments"
+# Description: 00-btrfs-init.sh installs this file under both names; the name
+#              decides the target. Reverts with btrfs-assistant, which performs
+#              a Subvolume Rollback, not just a file diff undo.
 # ==============================================================================
 
 RED='\033[0;31m'
@@ -13,91 +15,253 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-TARGET_DESC="Before Shorin Setup"
+case "$(basename "$0")" in
+    shorin-de-undochange) TARGET_DESC="Before Desktop Environments" ;;
+    *)                    TARGET_DESC="Before Shorin Setup" ;;
+esac
+
+# For everything that is found before the first change
+stop() {
+    echo -e "${RED}Error: $1${NC}"
+    echo "${2:+$2 }Nothing was changed."
+    exit 1
+}
 
 # 1. Check Root
-if [ "$EUID" -ne 0 ]; then
-    echo -e "${RED}Error: Please run as root (sudo ./undochange.sh)${NC}"
-    exit 1
-fi
+[ "$EUID" -eq 0 ] || stop "Please run as root (sudo $(basename "$0"))."
 
 # 2. Check Dependencies
-if ! command -v snapper &> /dev/null; then
-    echo -e "${RED}Error: Snapper is not installed.${NC}"
-    exit 1
+command -v snapper &> /dev/null || stop "Snapper is not installed."
+command -v btrfs-assistant &> /dev/null ||
+    stop "btrfs-assistant is not installed." "Install it with 'pacman -S btrfs-assistant', then run this command again."
+
+# --- Helper Functions ---
+
+# With DISPLAY or WAYLAND_DISPLAY set, btrfs-assistant starts as a GUI program, and sudo keeps them
+btrfs_assistant() {
+    env -u DISPLAY -u WAYLAND_DISPLAY btrfs-assistant "$@"
+}
+
+# Name of the subvolume mounted at $1, for example "@home". Empty for the top-level subvolume.
+subvol_of() {
+    findmnt -no FSROOT "$1" | sed 's,^/,,'
+}
+
+# "number,date" of the newest target snapshot in the Snapper config $1
+find_snapshot() {
+    snapper --iso --machine-readable csv -c "$1" list --columns number,date,description |
+        awk -F, -v desc="$TARGET_DESC" '$3 == desc { found = $1 "," $2 } END { print found }'
+}
+
+# btrfs-assistant has its own index for each snapshot
+# Args: $1 = subvolume, $2 = snapshot number
+assistant_index() {
+    btrfs_assistant -l | awk -F'\t' -v v="$1" -v s="$2" -v u="$ROOT_UUID" '$2 == v && $3 == s && $7 == u { print $1 }'
+}
+
+# Args: $1 = mount point, $2 = subvolume, $3 = snapshot number
+# Returns 1 if the subvolume was not replaced
+restore_snapshot() {
+    echo -e "${YELLOW}>>> Restoring $1...${NC}"
+    btrfs_assistant -r "$(assistant_index "$2" "$3")" && return 0
+    
+    # It renames the old subvolume first and moves the nested subvolumes last, so a failure can
+    # come after the replacement. The mounted subvolume shows its new name then.
+    [ "$(subvol_of "$1")" != "$2" ] || return 1
+    PROBLEMS+=("$1 was rolled back, but some subvolumes inside it were not moved. They are still in $(subvol_of "$1").")
+}
+
+# How the system in the directory $1 starts. Without GRUB, the boot entries name the kernels.
+boot_setup() {
+    if [ -d /boot/grub ] && [ -x "$1/usr/bin/grub-mkconfig" ]; then echo "GRUB"; else sort -u "$1"/usr/lib/modules/*/pkgbase; fi
+    grep -hsE '^[^#]*_uki=' "$1"/etc/mkinitcpio.d/*.preset | sort -u
+}
+
+# Stops if it is not certain that the snapshot in the directory $1 can boot after the rollback
+check_bootable() {
+    local before now dir id
+    before=$(boot_setup "$1" | paste -sd ' ')
+    now=$(boot_setup "" | paste -sd ' ')
+    [ "$before" = "$now" ] ||
+        stop "The boot loader or the kernels were changed after this snapshot. Before: $before. Now: $now." \
+            "Change them back, restart to make sure that this works, then run this command again."
+    ! grep -q 'subvolid=' /proc/cmdline ||
+        stop "The kernel parameters contain subvolid=, which does not fit the restored system." \
+            "Use subvol=/$ROOT_SUBVOL instead, restart, then run this command again."
+
+    [ "$KERNEL_OUTSIDE" = true ] || return 0
+    # kernel-install puts kernels into a directory with this name
+    id=$(< /etc/machine-id)
+    for dir in "" "$1"; do
+        if [ ! -x "$dir/usr/share/libalpm/scripts/mkinitcpio" ] || ! compgen -G "$dir/usr/lib/modules/*/vmlinuz" > /dev/null ||
+            [ -L "$dir/etc/pacman.d/hooks/90-mkinitcpio-install.hook" ] || [ -e "$dir/etc/kernel/install.conf" ] ||
+            [ -d "/boot/$id" ] || [ -d "/efi/$id" ] || [ -d "/boot/efi/$id" ]; then
+            stop "The kernel is not in the root subvolume and is not managed by mkinitcpio alone, so it cannot be rolled back." \
+                "You can copy single files from $1."
+        fi
+    done
+    [ "$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')" != 1 ] ||
+        stop "Secure Boot is on, and the reinstalled kernel would not be signed." \
+            "Turn it off in the firmware settings, then run this command again."
+}
+
+# Makes the restored root subvolume bootable. Can be repeated.
+# unshare: all mounts below disappear when this ends.
+finish_new_root() {
+    unshare -m bash -e -s "$ROOT_UUID" "$ROOT_SUBVOL" "$HOME_SUBVOL" "$KERNEL_OUTSIDE" <<'EOF'
+failed=0
+root_dev=$(stat -c %d /)
+mount -o "subvol=$2" "UUID=$1" /mnt
+
+# The restored subvolumes have new IDs, and a mount fails if subvolid= does not match subvol=
+sed -i -E -e '/subvol=/ { s/,subvolid=[0-9]+//; s/subvolid=[0-9]+,// }' \
+    -e "/subvol=/! s,^(\S+\s+/home/?\s.*)subvolid=[0-9]+,\1subvol=/$3," /mnt/etc/fstab
+
+if [ "$(stat -c %d /boot/grub/ 2>/dev/null)" = "$root_dev" ]; then
+    # grub-install updates these modules together with the GRUB program on the ESP or in the boot
+    # sector, which is not rolled back. GRUB does not start if their versions differ.
+    for dir in /boot/grub/*-efi /boot/grub/*-pc; do
+        if [ -d "$dir" ]; then cp -a "$dir/." "/mnt$dir"; fi
+    done
+    [ "$4" = true ] || exit 0
 fi
 
-if ! command -v btrfs-assistant &> /dev/null; then
-    echo -e "${RED}Error: btrfs-assistant is not installed.${NC}"
-    echo "Cannot perform subvolume rollback."
-    exit 1
+# Everything outside the root subvolume still belongs to the replaced system
+for dir in dev proc sys run; do
+    mount --rbind "/$dir" "/mnt/$dir"
+done
+for dir in boot efi boot/efi; do
+    if mountpoint -q "/$dir"; then mount --rbind "/$dir" "/mnt/$dir"; fi
+done
+
+if [ "$4" = true ]; then
+    echo "Installing the kernel of the restored system..." || true
+    # First remove the kernels that were installed after the snapshot, because /boot can be small.
+    # Without modules they cannot boot the restored system. If /boot is in the root subvolume, they
+    # belong to the previous state and stay there.
+    if [ "$(stat -c %d /boot/)" != "$root_dev" ]; then
+        cd /
+        for pkgbase in usr/lib/modules/*/pkgbase; do
+            grep -qxF -f "$pkgbase" /mnt/usr/lib/modules/*/pkgbase || echo "${pkgbase%pkgbase}vmlinuz"
+        done | /usr/share/libalpm/scripts/mkinitcpio remove
+    fi
+    # Same input as from the pacman hook 90-mkinitcpio-install.hook
+    chroot /mnt bash -o pipefail -c 'cd / && ls usr/lib/modules/*/vmlinuz | /usr/share/libalpm/scripts/mkinitcpio install' || failed=1
 fi
-
-echo -e "${YELLOW}>>> Initializing Emergency Rollback (Target: '$TARGET_DESC')...${NC}"
-
-# --- Helper Function: Rollback Logic from quickload ---
-# Args: $1 = Subvolume Name (e.g., @ or @home), $2 = Snapper Config (e.g., root or home)
-perform_rollback() {
-    local subvol="$1"
-    local snap_conf="$2"
-    
-    echo -e "Checking config: ${YELLOW}$snap_conf${NC} for subvolume: ${YELLOW}$subvol${NC}..."
-    
-    # 1. Get Snapper ID
-    # logic: list snapshots -> filter by description -> take the last one -> get ID
-    local snap_id=$(snapper -c "$snap_conf" list --columns number,description | grep "$TARGET_DESC" | tail -n 1 | awk '{print $1}')
-    
-    if [ -z "$snap_id" ]; then
-        echo -e "${RED}  [SKIP] Snapshot '$TARGET_DESC' not found in config '$snap_conf'.${NC}"
-        return 1
-    fi
-    
-    echo -e "  Found Snapshot ID: ${GREEN}$snap_id${NC}"
-    
-    # 2. Map to Btrfs-Assistant Index
-    # Logic from quickload: Match Subvolume Name ($2) and Snapper ID ($3) to get Index ($1)
-    local ba_index=$(btrfs-assistant -l | awk -v v="$subvol" -v s="$snap_id" '$2==v && $3==s {print $1}')
-    
-    if [ -z "$ba_index" ]; then
-        echo -e "${RED}  [FAIL] Could not map Snapper ID $snap_id to Btrfs-Assistant index.${NC}"
-        return 1
-    fi
-    
-    # 3. Execute Restore
-    echo -e "  Executing rollback (Index: $ba_index)..."
-    if btrfs-assistant -r "$ba_index"; then
-        echo -e "  ${GREEN}Success.${NC}"
-        return 0
-    else
-        echo -e "  ${RED}Restore command failed.${NC}"
-        return 1
-    fi
+if [ -f /mnt/boot/grub/grub.cfg ]; then
+    chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg || failed=1
+fi
+exit $failed
+EOF
 }
 
 # --- Main Execution ---
 
-# 3. Rollback Root (Critical)
-# Arch layout usually maps config 'root' to subvolume '@'
-echo -e "${YELLOW}>>> Restoring Root Filesystem...${NC}"
-if ! perform_rollback "@" "root"; then
-    echo -e "${RED}CRITICAL FAILURE: Failed to restore root partition.${NC}"
-    echo "Aborting operation to prevent partial system state."
+# 3. Look at the Running System
+PROBLEMS=()
+ROOT_UUID=$(findmnt -no UUID /)
+ROOT_SUBVOL=$(subvol_of /)
+if [ "$(findmnt -no FSTYPE /)" = "overlay" ] || [[ "$ROOT_SUBVOL" =~ (^|/)[0-9]+/snapshot$ ]]; then
+    stop "The computer is running a snapshot, not the normal system." \
+        "Restart it, choose the normal entry in the boot menu, then run this command again."
+fi
+
+# btrfs-assistant renames the replaced subvolume, and it stays mounted until the restart
+REPLACED=false
+if [[ "$ROOT_SUBVOL" =~ ^(.+)_backup_[0-9]{4}- ]]; then
+    REPLACED=true
+    ROOT_SUBVOL="${BASH_REMATCH[1]}"
+fi
+
+KERNEL_OUTSIDE=false
+if [ "$(stat -c %d /boot/)" != "$(stat -c %d /)" ] || grep -qsE '^[^#]*_uki=' /etc/mkinitcpio.d/*.preset; then
+    KERNEL_OUTSIDE=true
+fi
+
+# 4. Find the Snapshots
+if [ "$REPLACED" = false ]; then
+    IFS=, read -r ROOT_ID ROOT_DATE < <(find_snapshot root)
+    [ -n "$ROOT_ID" ] || stop "There is no snapshot '$TARGET_DESC' of /."
+    if [ -z "$ROOT_SUBVOL" ] || [ -z "$(assistant_index "$ROOT_SUBVOL" "$ROOT_ID")" ]; then
+        stop "btrfs-assistant cannot restore snapshot $ROOT_ID of / with this subvolume layout."
+    fi
+    check_bootable "/.snapshots/$ROOT_ID/snapshot"
+fi
+
+HOME_ID=""
+HOME_SUBVOL=$(subvol_of /home)
+if [ "$(stat -c %d /home)" = "$(stat -c %d /)" ]; then
+    HOME_STATE="${ROOT_DATE:-rolled back} (in the same subvolume as /)"
+elif [[ "$HOME_SUBVOL" =~ ^(.+)_backup_[0-9]{4}- ]]; then
+    HOME_SUBVOL="${BASH_REMATCH[1]}"
+    HOME_STATE="rolled back"
+else
+    if snapper list-configs | grep -q "^home "; then
+        IFS=, read -r HOME_ID HOME_STATE < <(find_snapshot home)
+    fi
+    if [ -z "$HOME_ID" ] || [ -z "$(assistant_index "$HOME_SUBVOL" "$HOME_ID")" ]; then
+        HOME_ID=""
+        HOME_STATE="keeps its current files, because it has no snapshot that can be restored"
+    fi
+fi
+
+# 5. Confirm
+echo -e "${YELLOW}>>> System Rollback (Target: '$TARGET_DESC')${NC}"
+[ "$REPLACED" = false ] || echo "The last rollback was not finished. This command finishes it."
+echo "The computer will return to the following state and then reboot:"
+echo -e "  /      ${GREEN}${ROOT_DATE:-rolled back}${NC}"
+echo -e "  /home  ${GREEN}$HOME_STATE${NC}"
+echo "Everything that was changed there after that time will disappear, including installed software, settings and your files."
+echo "The current state is not deleted. It is renamed to ${ROOT_SUBVOL}_backup_<time>${HOME_ID:+ and ${HOME_SUBVOL}_backup_<time>}, and you can copy files from there."
+
+if ! read -r -p "Roll back and reboot? [Y/n]: " answer; then
+    echo
+    stop "No input."
+fi
+if ! [[ "$answer" =~ ^[[:space:]]*([Yy]([Ee][Ss])?)?[[:space:]]*$ ]]; then
+    echo "Nothing was changed."
     exit 1
 fi
 
-# 4. Rollback Home (Optional)
-# Only attempt if 'home' config exists
-if snapper list-configs | grep -q "^home "; then
-    echo -e "${YELLOW}>>> Restoring Home Filesystem...${NC}"
-    # Arch layout usually maps config 'home' to subvolume '@home'
-    perform_rollback "@home" "home"
-else
-    echo -e "No 'home' snapper config found, skipping home restore."
+# 6. Rollback Root and Make It Bootable
+# If this is interrupted, the computer may not start. Running the command again finishes it.
+echo -e "${YELLOW}Do not turn off the computer and do not close this terminal until it restarts.${NC}"
+trap '' INT HUP TERM
+if [ "$REPLACED" = false ] && ! restore_snapshot / "$ROOT_SUBVOL" "$ROOT_ID"; then
+    echo -e "${RED}Failed to restore /. Nothing was changed.${NC}"
+    exit 1
 fi
+finish_new_root
+STATUS=$?
 
+while [ $STATUS -ne 0 ]; do
+    echo -e "${RED}/ was rolled back, but the restored system may not start. Do not restart the computer yet.${NC}"
+    echo "Fix the problem shown above in another terminal. For example, free some space in /boot."
+    echo "If there are only warnings of mkinitcpio and its images were created, you can answer n to continue without trying again."
+    read -r -p "Try again? [Y/n]: " answer || exit 1
+    if [[ "$answer" =~ ^[[:space:]]*[Nn] ]]; then break; fi
+    finish_new_root
+    STATUS=$?
+done
 
-# 5. Reboot
+# 7. Rollback Home
+if [ -n "$HOME_ID" ] && ! restore_snapshot /home "$HOME_SUBVOL" "$HOME_ID"; then
+    PROBLEMS+=("/home was not rolled back. It keeps its current files.")
+fi
+trap - INT HUP TERM
+
+# 8. Reboot
 echo -e "${GREEN}System rollback successful.${NC}"
-echo -e "${YELLOW}Rebooting in 3 seconds...${NC}"
-sleep 3
+echo "The previous state is in these subvolumes:"
+echo "  $(subvol_of /)"
+if [[ "$(subvol_of /home)" =~ _backup_[0-9]{4}- ]]; then echo "  $(subvol_of /home)"; fi
+echo "After the reboot, 'sudo mount -o subvolid=5 UUID=$ROOT_UUID /mnt' shows them in /mnt, and you can copy files from there."
+echo "They use disk space. To delete one you no longer need, run: sudo btrfs subvolume delete /mnt/<name>"
+
+if [ ${#PROBLEMS[@]} -gt 0 ]; then
+    printf "${RED}%s${NC}\n" "${PROBLEMS[@]}"
+    read -r -p "Press Enter to reboot..."
+else
+    read -r -t 30 -p "Rebooting in 30 seconds. Press Enter to reboot now..."
+fi
 reboot
