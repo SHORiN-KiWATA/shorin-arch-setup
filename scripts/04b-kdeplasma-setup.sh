@@ -323,8 +323,14 @@ fi
 section "Config" "Hiding useless .desktop files"
 log "Hiding useless .desktop files"
 run_hide_desktop_file
-as_user shorin link
-as_user litemiyu shellhook install --shell fish --replace
+# 这两个包可以在上面的菜单里取消勾选
+if verify_installation shorin-contrib-git; then
+    as_user shorin link
+fi
+if verify_installation litemiyu-bin; then
+    as_user litemiyu shellhook install --shell fish --replace
+fi
+
 # ------------------------------------------------------------------------------
 # Cleanup
 # ------------------------------------------------------------------------------
