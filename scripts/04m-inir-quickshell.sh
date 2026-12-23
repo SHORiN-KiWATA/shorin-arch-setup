@@ -1,5 +1,5 @@
 #!/bin/bash
-# 04c-quickshell-setup.sh
+# 04m-inir-quickshell.sh
 
 # 1. 引用工具库
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -203,4 +203,4 @@ else
     setup_ly
 fi
 
-log "Module 04c completed."
+log "Module 04m completed."

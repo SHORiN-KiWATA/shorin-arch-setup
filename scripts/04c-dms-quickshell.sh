@@ -1,5 +1,5 @@
 #!/bin/bash
-# 04c-quickshell-setup.sh
+# 04c-dms-quickshell.sh
 
 # 1. 引用工具库
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
