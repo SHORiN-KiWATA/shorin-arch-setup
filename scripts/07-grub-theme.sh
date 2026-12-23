@@ -79,7 +79,7 @@ cleanup_minegrub() {
 # ------------------------------------------------------------------------------
 # 1. Advanced GRUB Configuration
 # ------------------------------------------------------------------------------
-section "Step 1/7" "General GRUB Settings"
+section "Step 1/6" "General GRUB Settings"
 
 log "Configuring kernel boot parameters for detailed logs and performance..."
 manage_kernel_param "remove" "quiet"
@@ -102,7 +102,7 @@ success "Kernel parameters updated."
 # ------------------------------------------------------------------------------
 # 2. Sync Themes to System
 # ------------------------------------------------------------------------------
-section "Step 2/7" "Sync Themes to System Directory"
+section "Step 2/6" "Sync Themes to System Directory"
 
 SOURCE_BASE="$PARENT_DIR/grub-themes"
 # 【核心改变】使用 Arch Linux 官方标准的主题存放目录
@@ -154,7 +154,7 @@ fi
 # ------------------------------------------------------------------------------
 # 3. Select Theme (TUI Menu)
 # ------------------------------------------------------------------------------
-section "Step 3/7" "Theme Selection"
+section "Step 3/6" "Theme Selection"
 
 INSTALL_MINEGRUB=false
 SKIP_THEME=false
@@ -224,7 +224,7 @@ fi
 # ------------------------------------------------------------------------------
 # 4. Install & Configure Theme
 # ------------------------------------------------------------------------------
-section "Step 4/7" "Theme Configuration"
+section "Step 4/6" "Theme Configuration"
 
 GRUB_CONF="/etc/default/grub"
 
@@ -300,19 +300,24 @@ fi
 # ------------------------------------------------------------------------------
 # 5. Add Shutdown/Reboot Menu Entries
 # ------------------------------------------------------------------------------
-section "Step 5/7" "Menu Entries"
+section "Step 5/6" "Menu Entries"
 log "Adding Power Options to GRUB menu..."
 
-cp /etc/grub.d/40_custom /etc/grub.d/99_custom
-echo 'menuentry "Reboot" --class restart {reboot}' >> /etc/grub.d/99_custom
-echo 'menuentry "Shutdown" --class shutdown {halt}' >> /etc/grub.d/99_custom
+# 不从 40_custom 复制：用户写在那里的菜单项会在菜单里出现两次
+cat > /etc/grub.d/99_custom <<'EOF'
+#!/bin/sh
+exec tail -n +3 $0
+menuentry "Reboot" --class restart {reboot}
+menuentry "Shutdown" --class shutdown {halt}
+EOF
+exe chmod 755 /etc/grub.d/99_custom
 
-success "Added grub menuentry 99-shutdown"
+success "Added Reboot and Shutdown to the GRUB menu."
 
 # ------------------------------------------------------------------------------
-# 7. Apply Changes
+# 6. Apply Changes
 # ------------------------------------------------------------------------------
-section "Step 7/7" "Apply Changes"
+section "Step 6/6" "Apply Changes"
 log "Generating new GRUB configuration..."
 
 if exe grub-mkconfig -o /boot/grub/grub.cfg; then
