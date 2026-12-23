@@ -11,11 +11,10 @@ source "$SCRIPT_DIR/00-utils.sh"
 check_root
 
 # ------------------------------------------------------------------------------
-# 0. Pre-check: Is GRUB installed?
+# 0. Pre-check: Is GRUB in use?
 # ------------------------------------------------------------------------------
-if ! command -v grub-mkconfig >/dev/null 2>&1; then
-    echo ""
-    warn "GRUB (grub-mkconfig) not found on this system."
+if ! command -v grub-mkconfig >/dev/null 2>&1 || [ ! -d /boot/grub ]; then
+    log "GRUB is not in use on this system."
     log "Skipping GRUB theme installation."
     exit 0
 fi
@@ -24,41 +23,37 @@ section "Phase 7" "GRUB Customization & Theming"
 
 # --- Helper Functions ---
 
-set_grub_value() {
-    local key="$1"
-    local value="$2"
-    local conf_file="/etc/default/grub"
-    local escaped_value
-    escaped_value=$(printf '%s\n' "$value" | sed 's,[\/&],\\&,g')
-    
-    if grep -q -E "^#\s*$key=" "$conf_file"; then
-        exe sed -i -E "s,^#\s*$key=.*,$key=\"$escaped_value\"," "$conf_file"
-        elif grep -q -E "^$key=" "$conf_file"; then
-        exe sed -i -E "s,^$key=.*,$key=\"$escaped_value\"," "$conf_file"
-    else
-        log "Appending new key: $key"
-        echo "$key=\"$escaped_value\"" >> "$conf_file"
-    fi
-}
-
+# 用法: manage_kernel_param add|remove <参数>
+# 逐个参数比较，等号前面相同就算同一个参数，add 会换掉旧的值。
+# modprobe.blacklist 可以写多次，效果累加，所以只去掉完全相同的，不动用户自己加的。
 manage_kernel_param() {
     local action="$1"
     local param="$2"
     local conf_file="/etc/default/grub"
-    local line
+    local words=() kept=() word line
     
-    line=$(grep "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file" || true)
+    # 这个文件是 shell 语法，和 grub-mkconfig 一样直接加载，单引号、双引号都能读对
+    read -rd '' -a words <<<"$(. "$conf_file" >/dev/null; echo "${GRUB_CMDLINE_LINUX_DEFAULT:-}")"
     
-    local params
-    params=$(echo "$line" | sed -e 's/GRUB_CMDLINE_LINUX_DEFAULT=//' -e 's/"//g')
-    local param_key
-    if [[ "$param" == *"="* ]]; then param_key="${param%%=*}"; else param_key="$param"; fi
-    params=$(echo "$params" | sed -E "s/\b${param_key}(=[^ ]*)?\b//g")
+    for word in "${words[@]}"; do
+        if [ "$word" = "$param" ]; then continue; fi
+        if [ "${word%%=*}" = "${param%%=*}" ] && [ "${param%%=*}" != "modprobe.blacklist" ]; then continue; fi
+        kept+=("$word")
+    done
+    if [ "$action" == "add" ]; then kept+=("$param"); fi
     
-    if [ "$action" == "add" ]; then params="$params $param"; fi
-    
-    params=$(echo "$params" | tr -s ' ' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-    exe sed -i "s,^GRUB_CMDLINE_LINUX_DEFAULT=.*,GRUB_CMDLINE_LINUX_DEFAULT=\"$params\"," "$conf_file"
+    line="GRUB_CMDLINE_LINUX_DEFAULT=\"$(sed 's/[\\"$`]/\\&/g' <<<"${kept[*]}")\""
+    # 换掉最后一处，它才是生效的那处。没有这一行，或者原来的值跨多行、只换第一行会写坏文件时，
+    # 在末尾加一行，它会盖过前面的
+    local content
+    content=$(LINE="$line" awk '
+        NR == FNR { if (/^GRUB_CMDLINE_LINUX_DEFAULT=/) last = FNR; next }
+        FNR == last { print ENVIRON["LINE"]; next }
+        { print }' "$conf_file" "$conf_file")
+    if ! grep -q "^GRUB_CMDLINE_LINUX_DEFAULT=" "$conf_file" || ! bash -n <<<"$content" 2>/dev/null; then
+        content="$(<"$conf_file")"$'\n'"$line"
+    fi
+    printf '%s\n' "$content" > "$conf_file"
 }
 
 cleanup_minegrub() {
@@ -87,7 +82,7 @@ cleanup_minegrub() {
 # ------------------------------------------------------------------------------
 # 1. Advanced GRUB Configuration
 # ------------------------------------------------------------------------------
-section "Step 1/7" "General GRUB Settings"
+section "Step 1/6" "General GRUB Settings"
 
 log "Configuring kernel boot parameters for detailed logs and performance..."
 manage_kernel_param "remove" "quiet"
@@ -104,12 +99,13 @@ if [ "${CPU_VENDOR:-}" == "GenuineIntel" ]; then
     manage_kernel_param "add" "modprobe.blacklist=sp5100_tco"
 fi
 
+info_kv "Kernel args" "$(grep "^GRUB_CMDLINE_LINUX_DEFAULT=" /etc/default/grub | cut -d= -f2-)"
 success "Kernel parameters updated."
 
 # ------------------------------------------------------------------------------
 # 2. Sync Themes to System
 # ------------------------------------------------------------------------------
-section "Step 2/7" "Sync Themes to System Directory"
+section "Step 2/6" "Sync Themes to System Directory"
 
 SOURCE_BASE="$PARENT_DIR/grub-themes"
 # 【核心改变】使用 Arch Linux 官方标准的主题存放目录
@@ -161,7 +157,7 @@ fi
 # ------------------------------------------------------------------------------
 # 3. Select Theme (TUI Menu)
 # ------------------------------------------------------------------------------
-section "Step 3/7" "Theme Selection"
+section "Step 3/6" "Theme Selection"
 
 INSTALL_MINEGRUB=false
 SKIP_THEME=false
@@ -231,7 +227,7 @@ fi
 # ------------------------------------------------------------------------------
 # 4. Install & Configure Theme
 # ------------------------------------------------------------------------------
-section "Step 4/7" "Theme Configuration"
+section "Step 4/6" "Theme Configuration"
 
 GRUB_CONF="/etc/default/grub"
 
@@ -290,9 +286,8 @@ else
             echo "GRUB_THEME=\"$THEME_PATH\"" >> "$GRUB_CONF"
         fi
         
-        if grep -q "^GRUB_TERMINAL_OUTPUT=\"console\"" "$GRUB_CONF"; then
-            exe sed -i 's/^GRUB_TERMINAL_OUTPUT="console"/#GRUB_TERMINAL_OUTPUT="console"/' "$GRUB_CONF"
-        fi
+        # 文本终端不显示主题
+        exe sed -i -E "s/^GRUB_TERMINAL(_OUTPUT)?=[\"']?console[\"']?[[:space:]]*(#.*)?$/#&/" "$GRUB_CONF"
         
         if ! grep -q "^GRUB_GFXMODE=" "$GRUB_CONF"; then
             echo 'GRUB_GFXMODE=auto' >> "$GRUB_CONF"
@@ -307,19 +302,24 @@ fi
 # ------------------------------------------------------------------------------
 # 5. Add Shutdown/Reboot Menu Entries
 # ------------------------------------------------------------------------------
-section "Step 5/7" "Menu Entries"
+section "Step 5/6" "Menu Entries"
 log "Adding Power Options to GRUB menu..."
 
-cp /etc/grub.d/40_custom /etc/grub.d/99_custom
-echo 'menuentry "Reboot" --class restart {reboot}' >> /etc/grub.d/99_custom
-echo 'menuentry "Shutdown" --class shutdown {halt}' >> /etc/grub.d/99_custom
+# 不从 40_custom 复制：用户写在那里的菜单项会在菜单里出现两次
+cat > /etc/grub.d/99_custom <<'EOF'
+#!/bin/sh
+exec tail -n +3 $0
+menuentry "Reboot" --class restart {reboot}
+menuentry "Shutdown" --class shutdown {halt}
+EOF
+exe chmod 755 /etc/grub.d/99_custom
 
-success "Added grub menuentry 99-shutdown"
+success "Added Reboot and Shutdown to the GRUB menu."
 
 # ------------------------------------------------------------------------------
-# 7. Apply Changes
+# 6. Apply Changes
 # ------------------------------------------------------------------------------
-section "Step 7/7" "Apply Changes"
+section "Step 6/6" "Apply Changes"
 log "Generating new GRUB configuration..."
 
 if exe grub-mkconfig -o /boot/grub/grub.cfg; then
