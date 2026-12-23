@@ -240,14 +240,12 @@ cycleNextAction=none,,下一条历史记录
 cyclePrevAction=none,,上一条历史记录
 edit_clipboard=none,,编辑内容(E)…
 manage activities=none,Meta+Q,显示活动切换器
-next activity=none,none,遍历活动
-previous activity=Meta+Shift+A,none,遍历活动 (反向)
 repeat_action=none,,在当前剪贴板上手动执行操作
 show dashboard=Ctrl+F12,Ctrl+F12,显示桌面
 show-barcode=none,,显示条形码(S)…
 show-on-mouse-pos=Meta+V,Meta+V,在鼠标位置显示剪贴板项目
 switch to next activity=none,,切换到下一个活动
-switch to previous activity=none,,切换到上一个活动
+switch to previous activity=Meta+Shift+A,none,切换到上一个活动
 toggle do not disturb=none,,切换勿扰模式
 
 [services][firefox.desktop]
