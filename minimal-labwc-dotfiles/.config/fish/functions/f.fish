@@ -108,29 +108,13 @@ function f
         set -l TIMEOUT --connect-timeout 5 --max-time 15
 
         # === SFW 正常 API ===
-        # 三个竖屏源随机轮换以均衡取图。alcy 的端点 302 直跳图片本体，
-        # waifu.im 返回 JSON 需取 .items[0].url。单个源故障时静默换下一个，
-        # 全部失败才返回非零，由调用方统一提示。
-        # 权重靠重复条目实现：mp 与 waifu 各 2 份、aimp 1 份，即 40%/20%/40%。
-        # aimp 是 AI 生成图，出图偶尔带文字，故压低占比。
-        for src in (shuf -e mp mp aimp waifu waifu)
-            set -l URL ""
-
-            switch $src
-                case waifu
-                    set URL (curl -s $TIMEOUT "https://api.waifu.im/images?IncludedTags=waifu&IsNsfw=false&Orientation=PORTRAIT" 2>/dev/null | jq -r '.items[0].url' 2>/dev/null)
-                case '*'
-                    set -l INFO (curl -s $TIMEOUT -L -o /dev/null -w '%{http_code} %{url_effective}' "https://t.alcy.cc/$src" 2>/dev/null)
-                    set -l PARTS (string split ' ' -- "$INFO")
-                    if test (count $PARTS) -eq 2; and test "$PARTS[1]" = 200
-                        set URL "$PARTS[2]"
-                    end
-            end
-
-            if string match -qr '^https?://' -- "$URL"
-                echo "$URL"
-                return 0
-            end
+        # 竖屏图源：alcy 的 mp 端点 302 直跳图片本体，这里取跳转后的图片地址。
+        # 取不到时返回非零，由调用方统一提示。
+        set -l INFO (curl -s $TIMEOUT -L -o /dev/null -w '%{http_code} %{url_effective}' "https://t.alcy.cc/mp" 2>/dev/null)
+        set -l PARTS (string split ' ' -- "$INFO")
+        if test (count $PARTS) -eq 2; and test "$PARTS[1]" = 200
+            echo "$PARTS[2]"
+            return 0
         end
 
         return 1
