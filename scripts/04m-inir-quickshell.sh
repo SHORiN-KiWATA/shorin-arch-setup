@@ -66,6 +66,11 @@ if [[ $? -ne 0 ]]; then
     exit 1
 fi
 
+SDDM_WAS_ENABLED="false"
+if systemctl is-enabled sddm.service &>/dev/null; then
+    SDDM_WAS_ENABLED="true"
+fi
+
 # setup 只有连得上用户的 systemd 时才安装 inir.service，所以先启动它，并把地址传给安装器。
 TARGET_UID=$(id -u "$TARGET_USER")
 exe systemctl start "user@$TARGET_UID.service"
@@ -186,6 +191,12 @@ section "Config" "Dispaly Manager"
 
 log "Cleaning up legacy TTY autologin configs..."
 rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null
+
+# iNiR 的 setup 在系统没有 display-manager.service 时会启用 sddm（ly 不提供这个别名，所以装了 ly 也一样）。
+if [[ "$SDDM_WAS_ENABLED" == "false" ]] && systemctl is-enabled sddm.service &>/dev/null; then
+    log "Disabling SDDM enabled by the iNiR installer..."
+    exe systemctl disable sddm.service
+fi
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
