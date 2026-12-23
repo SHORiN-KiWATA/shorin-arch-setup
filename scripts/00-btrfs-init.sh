@@ -127,6 +127,8 @@ if [ -f "/etc/default/grub" ] && [ -d /boot/grub ] && command -v grub-mkconfig >
         log "UKI configuration detected. Skipping GRUB savedefault configuration."
     elif [ "$CAN_SAVE_DEFAULT" = false ]; then
         log "GRUB cannot write to this disk layout. Skipping GRUB savedefault configuration."
+        # 以前的安装器会在这种布局上打开它
+        sed -i 's/^GRUB_SAVEDEFAULT=true/#&/' /etc/default/grub
     else
         log "Enabling GRUB boot entry memory (savedefault)..."
         sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub
