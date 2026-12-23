@@ -588,11 +588,17 @@ check_dm_conflict() {
 # ==============================================================================
 setup_ly() {
     log "Installing ly display manager..."
-    exe pacman -S --noconfirm --needed ly
+    if ! exe pacman -S --noconfirm --needed ly; then
+        error "Failed to install the ly display manager."
+        exit 1
+    fi
 
     # 启用服务
     log "Enabling ly service..."
-    systemctl enable ly@tty1
+    if ! exe systemctl enable ly@tty1; then
+        error "Failed to enable the ly display manager."
+        exit 1
+    fi
 
     success "ly display manager has been successfully configured!"
 }
