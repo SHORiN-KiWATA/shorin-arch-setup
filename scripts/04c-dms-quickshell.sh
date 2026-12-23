@@ -56,6 +56,8 @@ INSTALLER_SCRIPT="/tmp/dms_install.sh"
 DMS_URL="https://install.duxlabs.dev"
 
 log "Downloading DMS installer wrapper..."
+# 上次中断留下的文件属于目标用户，fs.protected_regular 不允许 root 在 /tmp 里覆盖它，所以先删除
+rm -f "$INSTALLER_SCRIPT"
 if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     chmod +x "$INSTALLER_SCRIPT"
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
