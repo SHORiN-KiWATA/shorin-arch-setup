@@ -47,6 +47,11 @@ cleanup() {
         log "Disabling SDDM enabled by the iNiR installer..."
         exe systemctl disable sddm.service
     fi
+    # setup 还没有写入自己的 niri 配置就停下时，把用户原来的移回去
+    if [[ -n "$NIRI_BACKUP_DIR" && ! -e "$NIRI_CONFIG_DIR" ]]; then
+        log "Restoring your previous niri config..."
+        exe as_user mv "$NIRI_BACKUP_DIR/niri" "$NIRI_CONFIG_DIR"
+    fi
 }
 trap cleanup EXIT
 
@@ -69,19 +74,20 @@ elif ! exe as_user git -C "$HOME_DIR" clone --depth 1 "$INIR_URL" "$INIR_REPO_DI
     exit 1
 fi
 
-# 放在下载成功之后，这样下载失败时，用户原来的桌面不受影响。inir.service 随后由 setup 重新启用。
-disable_panel_services
-
-# 用户的 niri 配置不是 iNiR 的时，整个目录移走。以前装过 iNiR 的话，setup 看到已有的 config.kdl 就不会换成自己的，
-# 结果没有 iNiR 的快捷键；它要换的时候，又会删掉目录里的其他文件。
+# 从别的 niri 桌面换过来时，停用它的面板服务，并把 niri 配置整个目录移走。以前装过 iNiR 的话，setup 看到已有的
+# config.kdl 就不会换成自己的，结果没有 iNiR 的快捷键；它要换的时候，又会删掉目录里的其他文件。
+# 现在用的就是 iNiR 时两样都不动，这样更新失败时，原来的桌面还能用。
 NIRI_CONFIG_DIR="$HOME_DIR/.config/niri"
-if [[ -e "$NIRI_CONFIG_DIR" ]] && ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CONFIG_DIR/config.kdl"; then
-    NIRI_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config"
-    if ! { as_user mkdir -p "$NIRI_BACKUP_DIR" && as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/"; }; then
-        error "Failed to move $NIRI_CONFIG_DIR to $NIRI_BACKUP_DIR."
-        exit 1
+if ! grep -Eqs '^[[:space:]]*include[[:space:]].*90-user-extra\.kdl"' "$NIRI_CONFIG_DIR/config.kdl"; then
+    disable_panel_services
+    if [[ -e "$NIRI_CONFIG_DIR" ]]; then
+        NIRI_BACKUP_DIR="$HOME_DIR/shorin-backup-$(date +%Y-%m-%d_%H-%M-%S)/.config"
+        if ! { as_user mkdir -p "$NIRI_BACKUP_DIR" && as_user mv "$NIRI_CONFIG_DIR" "$NIRI_BACKUP_DIR/"; }; then
+            error "Failed to move $NIRI_CONFIG_DIR to $NIRI_BACKUP_DIR."
+            exit 1
+        fi
+        log "Your previous niri config was moved to $NIRI_BACKUP_DIR/niri"
     fi
-    log "Your previous niri config was moved to $NIRI_BACKUP_DIR/niri"
 fi
 
 # setup 只有连得上用户的 systemd 时才安装 inir.service，所以先启动它，并把地址传给安装器。

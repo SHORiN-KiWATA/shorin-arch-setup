@@ -58,15 +58,14 @@ if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
         fi
     fi
 
-    # 放在下载成功之后，这样下载失败时，用户原来的桌面不受影响
-    disable_panel_services
-
     log "Executing DMS installer as user ($TARGET_USER)..."
     # 给出 --compositor 和 --term 后 duxinstall 会无人值守运行，可选组件（包括登录管理器 dux-greeter）默认不安装。
     # 已有的 niri、kitty 配置默认会被保留，这样装完没有 DMS 的快捷键，所以用 --replace-configs 换成 DMS 的配置。
     if as_user bash -c "cd ~ && $INSTALLER_SCRIPT --compositor niri --term kitty --replace-configs niri,kitty --yes" \
         && command -v dms &>/dev/null && command -v niri &>/dev/null; then
         success "DMS installed successfully."
+        # 放在安装成功之后，这样安装失败时，用户原来的桌面不受影响
+        disable_panel_services
         # 上游替换之前会把原来的文件备份成 <文件名>.backup.<日期_时间>，这次的备份一定比刚下载的安装脚本新。
         find -H "$HOME_DIR/.config/niri" "$HOME_DIR/.config/kitty" -maxdepth 1 -name '*.backup.*' -newer "$INSTALLER_SCRIPT" |
             while read -r backup; do
