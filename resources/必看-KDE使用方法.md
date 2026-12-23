@@ -74,7 +74,7 @@ yay -Rns litemiyu-bin
 | 按键 | 作用 |
 |---|---|
 | `Meta`（单独按下） | 显示/隐藏桌面总览 |
-| `Meta+Shift+A` | 切换活动 |
+| `Meta+Shift+A` | 切换活动（要先在系统设置 > 应用和窗口 > 活动里新建第二个活动） |
 | `Meta+Alt+滚轮` | 切换工作区 |
 | `Meta+Ctrl+滚轮` | 缩放屏幕 |
 
