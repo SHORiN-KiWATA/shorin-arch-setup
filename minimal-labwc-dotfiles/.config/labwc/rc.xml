@@ -319,6 +319,19 @@
     </device>
   </libinput>
 
+  <!-- super+小键盘平铺用到的区域，按屏幕可用面积的百分比计算 -->
+  <regions>
+    <region name="top-left" x="0%" y="0%" width="50%" height="50%" />
+    <region name="top" x="0%" y="0%" width="100%" height="50%" />
+    <region name="top-right" x="50%" y="0%" width="50%" height="50%" />
+    <region name="left" x="0%" y="0%" width="50%" height="100%" />
+    <region name="center" x="10%" y="10%" width="80%" height="80%" />
+    <region name="right" x="50%" y="0%" width="50%" height="100%" />
+    <region name="bottom-left" x="0%" y="50%" width="50%" height="50%" />
+    <region name="bottom" x="0%" y="50%" width="100%" height="50%" />
+    <region name="bottom-right" x="50%" y="50%" width="50%" height="50%" />
+  </regions>
+
     <windowRules>
     <!-- 让浏览器的画中画模式默认悬浮，并置顶 -->
     <windowRule title="Picture-in-Picture">
