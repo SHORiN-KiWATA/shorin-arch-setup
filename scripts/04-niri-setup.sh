@@ -46,7 +46,16 @@ if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$CORE_PKG"; then
     critical_failure_handler "Failed to install '$CORE_PKG' from AUR."
 fi
 
-# 2. 调用 CLI 脚本完成初始化
+# 2. 安装教程和 fish 的 y 用到的 yazi。放在 init 之前，init 会隐藏它的图标
+EXTRA_PKGS="yazi"
+echo "$EXTRA_PKGS" >> "$VERIFY_LIST"
+
+log "Installing $EXTRA_PKGS..."
+if ! as_user "$AUR_HELPER" -S --noconfirm --needed "$EXTRA_PKGS"; then
+    critical_failure_handler "Failed to install $EXTRA_PKGS"
+fi
+
+# 3. 调用 CLI 脚本完成初始化
 log "Running shorinniri initialization..."
 if ! exe as_user shorinniri init; then
     critical_failure_handler "shorinniri initialization failed. Aborting installer."
