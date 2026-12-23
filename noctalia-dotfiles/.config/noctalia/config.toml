@@ -240,3 +240,5 @@ auto_hide = true
 reserve_space = false
 margin_edge = 13
 background_opacity = 1.0
+icon_size = 36
+magnification = false
