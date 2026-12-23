@@ -24,7 +24,7 @@ log "Checking Root filesystem..."
 ROOT_FSTYPE=$(findmnt -n -o FSTYPE /)
 
 if [ "$ROOT_FSTYPE" != "btrfs" ]; then
-    warn "Root filesystem is not Btrfs ($ROOT_FSTYPE detected)."
+    log "Root filesystem is not Btrfs ($ROOT_FSTYPE detected)."
     log "Skipping Btrfs snapshot initialization entirely."
     exit 0
 fi
@@ -36,34 +36,60 @@ log "Root is Btrfs. Proceeding with pristine Snapshot Safety Net setup..."
 # ------------------------------------------------------------------------------
 # 【极致纯净】这里只装 snapper！不装任何多余工具
 log "Installing Snapper..."
-exe pacman -Syu --noconfirm --needed snapper
+if ! exe pacman -S --noconfirm --needed snapper; then
+    error "Failed to install snapper. Without it there is no snapshot to roll back to."
+    exit 1
+fi
+
+# 用法: init_snapper_config <配置名> <挂载点>
+init_snapper_config() {
+    local name="$1"
+    local target="$2"
+    local snap_dir="${target%/}/.snapshots"
+    local own_subvol=false created=false
+
+    if snapper list-configs | grep -q "^$name "; then
+        log "Config '$name' already exists."
+        return 0
+    fi
+
+    # create-config 要自己创建 .snapshots 子卷，这个路径必须是空的。里面可能是用户已有的快照，
+    # 所以只用 rmdir，有内容就停下来，不能 rm -rf。
+    if mountpoint -q "$snap_dir"; then
+        # 分区时已经为快照单独建了子卷（例如 @snapshots）并写在 fstab 里。先卸载，建好配置再挂回来。
+        # 不挂回来的话，重启后 fstab 会把它盖在新建的子卷上面，这次建的快照就找不到了。
+        own_subvol=true
+        exe umount "$snap_dir" || return 1
+    fi
+    if [ -d "$snap_dir" ] && ! exe rmdir "$snap_dir"; then
+        error "$snap_dir is not empty and no Snapper config uses it. Move it away, then run the installer again."
+    elif exe snapper -c "$name" create-config "$target"; then
+        created=true
+    fi
+    if [ "$created" = false ]; then
+        # 把用户自己的快照子卷挂回去
+        if [ "$own_subvol" = true ]; then exe mkdir -p "$snap_dir" && exe mount "$snap_dir"; fi
+        return 1
+    fi
+    if [ "$own_subvol" = true ]; then
+        exe btrfs subvolume delete "$snap_dir" && exe mkdir "$snap_dir" && exe mount "$snap_dir" \
+        && exe chmod 750 "$snap_dir" || return 1
+    fi
+    success "Config '$name' created."
+
+    exe systemctl enable snapper-cleanup.timer snapper-timeline.timer
+    exe snapper -c "$name" set-config ALLOW_GROUPS="wheel" TIMELINE_CREATE="yes" TIMELINE_CLEANUP="yes" NUMBER_LIMIT="10" NUMBER_MIN_AGE="0" NUMBER_LIMIT_IMPORTANT="5" TIMELINE_LIMIT_HOURLY="3" TIMELINE_LIMIT_DAILY="0" TIMELINE_LIMIT_WEEKLY="0" TIMELINE_LIMIT_MONTHLY="0" TIMELINE_LIMIT_YEARLY="0"
+}
 
 log "Configuring Snapper for Root..."
-if ! snapper list-configs | grep -q "^root "; then
-    if [ -d "/.snapshots" ]; then
-        exe_silent umount /.snapshots
-        exe_silent rm -rf /.snapshots
-    fi
-    if exe snapper -c root create-config /; then
-        success "Config 'root' created."
-        exe snapper -c root set-config ALLOW_GROUPS="wheel" TIMELINE_CREATE="yes" TIMELINE_CLEANUP="yes" NUMBER_LIMIT="10" NUMBER_MIN_AGE="0" NUMBER_LIMIT_IMPORTANT="5" TIMELINE_LIMIT_HOURLY="3" TIMELINE_LIMIT_DAILY="0" TIMELINE_LIMIT_WEEKLY="0" TIMELINE_LIMIT_MONTHLY="0" TIMELINE_LIMIT_YEARLY="0"
-        exe systemctl enable snapper-cleanup.timer
-        exe systemctl enable snapper-timeline.timer
-    fi
+if ! init_snapper_config root /; then
+    error "Snapper could not be configured for /. Without it there is no snapshot to roll back to."
+    exit 1
 fi
 
 if findmnt -n -o FSTYPE /home | grep -q "btrfs"; then
     log "Configuring Snapper for Home..."
-    if ! snapper list-configs | grep -q "^home "; then
-        if [ -d "/home/.snapshots" ]; then
-            exe_silent umount /home/.snapshots
-            exe_silent rm -rf /home/.snapshots
-        fi
-        if exe snapper -c home create-config /home; then
-            success "Config 'home' created."
-            exe snapper -c home set-config ALLOW_GROUPS="wheel" TIMELINE_CREATE="yes" TIMELINE_CLEANUP="yes" NUMBER_MIN_AGE="0" NUMBER_LIMIT="10" NUMBER_LIMIT_IMPORTANT="5" TIMELINE_LIMIT_HOURLY="3" TIMELINE_LIMIT_DAILY="0" TIMELINE_LIMIT_WEEKLY="0" TIMELINE_LIMIT_MONTHLY="0" TIMELINE_LIMIT_YEARLY="0"
-        fi
-    fi
+    init_snapper_config home /home || warn "Snapper could not be configured for /home. A rollback will not restore /home."
 fi
 
 # ------------------------------------------------------------------------------
@@ -71,15 +97,36 @@ fi
 # ------------------------------------------------------------------------------
 section "Safety Net" "GRUB Btrfs Environment Block"
 
-if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
+if [ -f "/etc/default/grub" ] && [ -d /boot/grub ] && command -v grub-mkconfig >/dev/null 2>&1; then
     UKI_ENABLED=false
     if grep -qsE '^[[:space:]]*[[:alnum:]_]+_uki[[:space:]]*=' /etc/mkinitcpio.d/*.preset 2>/dev/null ||
     grep -qsE '^[[:space:]]*layout[[:space:]]*=[[:space:]]*uki([[:space:]]|$)' /etc/kernel/install.conf 2>/dev/null; then
         UKI_ENABLED=true
     fi
     
+    # Btrfs 不像 FAT 那样能被 GRUB 就地写入，必须先写一次 grubenv，
+    # 让 grubenv 里预留出环境块（env_block），savedefault 才能真正落盘。
+    # grub-set-default 0 顺带把默认项设为菜单第一项，和 GRUB_DEFAULT=saved 配套。
+    # 若 /boot/grub 不在 Btrfs 上（例如 ESP 挂在 /boot），GRUB 本就能直接写，无需处理。
+    CAN_SAVE_DEFAULT=true
+    GRUB_DIR_FSTYPE=$(findmnt -n -o FSTYPE -T /boot/grub 2>/dev/null)
+
+    if [ "$GRUB_DIR_FSTYPE" == "btrfs" ] && command -v grub-editenv >/dev/null 2>&1; then
+        log "Initializing Btrfs GRUB environment block..."
+        exe grub-set-default 0
+        
+        if grub-editenv - list 2>/dev/null | grep -q "^env_block="; then
+            success "Environment block reserved. GRUB savedefault is functional."
+        else
+            # Btrfs 在 LUKS、LVM 或 RAID 上时 GRUB 不预留，开了 savedefault 每次启动都会报错
+            CAN_SAVE_DEFAULT=false
+        fi
+    fi
+    
     if [ "$UKI_ENABLED" = true ]; then
         log "UKI configuration detected. Skipping GRUB savedefault configuration."
+    elif [ "$CAN_SAVE_DEFAULT" = false ]; then
+        log "GRUB cannot write to this disk layout. Skipping GRUB savedefault configuration."
     else
         log "Enabling GRUB boot entry memory (savedefault)..."
         sed -i 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub
@@ -93,23 +140,6 @@ if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
     # 【关键】这里生成的是最干净的、没有快照菜单的 grub.cfg
     log "Regenerating Pristine GRUB Config..."
     exe grub-mkconfig -o /boot/grub/grub.cfg
-    
-    # Btrfs 不像 FAT 那样能被 GRUB 就地写入，必须先写一次 grubenv，
-    # 让 grubenv 里预留出环境块（env_block），savedefault 才能真正落盘。
-    # grub-set-default 0 顺带把默认项设为菜单第一项，和 GRUB_DEFAULT=saved 配套。
-    # 若 /boot/grub 不在 Btrfs 上（例如 ESP 挂在 /boot），GRUB 本就能直接写，无需处理。
-    GRUB_DIR_FSTYPE=$(findmnt -n -o FSTYPE -T /boot/grub 2>/dev/null)
-
-    if [ "$GRUB_DIR_FSTYPE" == "btrfs" ] && command -v grub-editenv >/dev/null 2>&1; then
-        log "Initializing Btrfs GRUB environment block..."
-        exe grub-set-default 0
-        
-        if grub-editenv - list 2>/dev/null | grep -q "^env_block="; then
-            success "Environment block reserved. GRUB savedefault is functional."
-        else
-            warn "No env_block reserved in /boot/grub/grubenv."
-        fi
-    fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -131,6 +161,8 @@ if snapper list-configs | grep -q "home "; then
     if ! snapper -c home list --columns description | grep -q "Before Shorin Setup"; then
         if exe snapper -c home create --description "Before Shorin Setup"; then
             success "Pristine Home snapshot created."
+        else
+            warn "Failed to create Home snapshot. A rollback will not restore /home."
         fi
     fi
 fi
@@ -138,12 +170,17 @@ fi
 # ------------------------------------------------------------------------------
 # 4. Deploy Rollback Scripts
 # ------------------------------------------------------------------------------
-BIN_DIR="/usr/local/bin"
-UNDO_SRC="$PARENT_DIR/undochange.sh"
-DE_UNDO_SRC="$SCRIPT_DIR/de-undochange.sh"
+# 同一个脚本装成两个命令，它按自己的文件名决定回到哪个快照
+for name in shorin-undochange shorin-de-undochange; do
+    exe install -Dm755 "$PARENT_DIR/undochange.sh" "/usr/local/bin/$name"
+done
 
-exe mkdir -p "$BIN_DIR"
-if [ -f "$UNDO_SRC" ]; then exe cp -f "$UNDO_SRC" "$BIN_DIR/shorin-undochange" && exe chmod +x "$BIN_DIR/shorin-undochange"; fi
-if [ -f "$DE_UNDO_SRC" ]; then exe cp -f "$DE_UNDO_SRC" "$BIN_DIR/shorin-de-undochange" && exe chmod +x "$BIN_DIR/shorin-de-undochange"; fi
-
-log "Module 00 completed. Pure base system secured."
+# 这两种布局 btrfs-assistant 不能恢复：/ 直接在顶层子卷上；/home/.snapshots 是单独挂载的子卷，它找不到对应关系
+if mountpoint -q /home/.snapshots; then
+    warn "/home/.snapshots is mounted separately. shorin-undochange cannot roll back /home with this layout."
+fi
+if [ "$(findmnt -n -o FSROOT /)" = "/" ]; then
+    warn "/ is the top-level Btrfs subvolume. shorin-undochange cannot roll back this layout."
+else
+    log "Module 00 completed. Pure base system secured."
+fi
