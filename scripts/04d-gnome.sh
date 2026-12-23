@@ -27,7 +27,6 @@ rm -f "$VERIFY_LIST"
 #  Identify User & DM Check
 # ==============================================================================
 detect_target_user
-TARGET_UID=$(id -u "$TARGET_USER")
 
 info_kv "Target User" "$TARGET_USER"
 info_kv "Home Dir"    "$HOME_DIR"
