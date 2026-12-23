@@ -8,9 +8,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARENT_DIR="$(dirname "$SCRIPT_DIR")"
 source "$SCRIPT_DIR/00-utils.sh"
 
-DEBUG=${DEBUG:-0}
-CN_MIRROR=${CN_MIRROR:-0}
-
 check_root
 
 # 初始化 Verify 列表
@@ -39,7 +36,7 @@ check_dm_conflict
 # ------------------------------------------------------------------------------
 # 1. Install KDE Plasma Base
 # ------------------------------------------------------------------------------
-section "Step 1/5" "Plasma Core"
+section "Step 1/4" "Plasma Core"
 
 log "Installing KDE Plasma Meta & Apps..."
 KDE_PKGS="plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager"
@@ -51,43 +48,6 @@ if ! exe pacman -S --noconfirm --needed $KDE_PKGS; then
     exit 1
 fi
 success "KDE Plasma installed."
-
-# ------------------------------------------------------------------------------
-# 2. Software Store & Network (Smart Mirror Selection)
-# ------------------------------------------------------------------------------
-section "Step 2/5" "Software Store & Network"
-
-log "Configuring Discover & Flatpak..."
-
-FLATPAK_PKGS="flatpak flatpak-kcm"
-echo "$FLATPAK_PKGS" >> "$VERIFY_LIST"
-exe pacman -S --noconfirm --needed $FLATPAK_PKGS
-
-exe flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-
-# --- Network Detection Logic ---
-CURRENT_TZ=$(readlink -f /etc/localtime)
-IS_CN_ENV=false
-
-if [[ "$CURRENT_TZ" == *"Shanghai"* ]]; then
-    IS_CN_ENV=true
-    info_kv "Region" "China (Timezone)"
-elif [ "$CN_MIRROR" == "1" ]; then
-    IS_CN_ENV=true
-    info_kv "Region" "China (Manual Env)"
-elif [ "$DEBUG" == "1" ]; then
-    IS_CN_ENV=true
-    warn "DEBUG MODE: Forcing China Environment"
-fi
-
-# --- Mirror Configuration ---
-if [ "$IS_CN_ENV" = true ]; then
-    log "Enabling China Optimizations..."
-    select_flathub_mirror
-    success "Optimizations Enabled."
-else
-    log "Using Global Official Sources."
-fi
 
 # NOPASSWD for yay (removed on every exit path; INT is reserved for skipping packages)
 SUDO_TEMP_FILE="/etc/sudoers.d/99_shorin_installer_temp"
@@ -102,9 +62,9 @@ echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "$SUDO_TEMP_FILE"
 chmod 440 "$SUDO_TEMP_FILE"
 
 # ------------------------------------------------------------------------------
-# 3. Install Dependencies (FZF Selection + Retry Logic)
+# 2. Install Dependencies (FZF Selection + Retry Logic)
 # ------------------------------------------------------------------------------
-section "Step 3/5" "KDE Dependencies"
+section "Step 2/4" "KDE Dependencies"
 
 LIST_FILE="$PARENT_DIR/kde-applist.txt"
 UNDO_SCRIPT="$PARENT_DIR/undochange.sh"
@@ -165,7 +125,7 @@ if [ -f "$LIST_FILE" ]; then
     AUR_APPS=()
 
     # ---------------------------------------------------------
-    # 3.1 Countdown Logic
+    # 2.1 Countdown Logic
     # ---------------------------------------------------------
     if ! grep -q -vE "^\s*#|^\s*$" "$LIST_FILE"; then
         warn "App list is empty. Skipping."
@@ -182,7 +142,7 @@ if [ -f "$LIST_FILE" ]; then
         fi
 
         # ---------------------------------------------------------
-        # 3.2 FZF Selection Logic
+        # 2.2 FZF Selection Logic
         # ---------------------------------------------------------
         SELECTED_RAW=""
 
@@ -219,7 +179,7 @@ if [ -f "$LIST_FILE" ]; then
             clear
             
             if [ -z "$SELECTED_RAW" ]; then
-                warn "User cancelled selection. Skipping Step 3."
+                warn "User cancelled selection. Skipping Step 2."
                 # Empty arrays
             fi
         else
@@ -229,7 +189,7 @@ if [ -f "$LIST_FILE" ]; then
         fi
 
         # ---------------------------------------------------------
-        # 3.3 Categorize Selection
+        # 2.3 Categorize Selection
         # ---------------------------------------------------------
         if [ -n "$SELECTED_RAW" ]; then
             log "Processing selection..."
@@ -262,7 +222,7 @@ if [ -f "$LIST_FILE" ]; then
     echo "${AUR_APPS[@]}" >> "$VERIFY_LIST"
 
     # ---------------------------------------------------------
-    # 3.4 Install Applications
+    # 2.4 Install Applications
     # ---------------------------------------------------------
 
     # --- A. Install Repo Apps (BATCH MODE) ---
@@ -352,9 +312,9 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Dotfiles Deployment
+# 3. Dotfiles Deployment
 # ------------------------------------------------------------------------------
-section "Step 4/5" "KDE Config Deployment"
+section "Step 3/4" "KDE Config Deployment"
 
 DOTFILES_SOURCE="$PARENT_DIR/kde-dotfiles"
 
@@ -400,7 +360,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 4.5 Deploy Resource Files (README)
+# 3.5 Deploy Resource Files (README)
 # ------------------------------------------------------------------------------
 log "Deploying desktop resources..."
 
@@ -421,9 +381,9 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 5. Enable Display Manager (SDDM)
+# 4. Enable Display Manager (SDDM)
 # ------------------------------------------------------------------------------
-section "Step 5/5" "Enable Display Manager"
+section "Step 4/4" "Enable Display Manager"
 
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
