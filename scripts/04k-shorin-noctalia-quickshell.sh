@@ -102,10 +102,7 @@ log "Linking shorin-contrib..."
 as_user shorin link
 as_user litemiyu shellhook install --shell fish --replace
 # 默认终端处理
-log "Configuring default terminal and templates..."
-if ! grep -q "kitty" "$HOME_DIR/.config/xdg-terminals.list"; then
-    echo 'kitty.desktop' >> "$HOME_DIR/.config/xdg-terminals.list"
-fi
+log "Configuring default terminal..."
 sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty
 # xterm链接
 if command -v kitty &>/dev/null; then
