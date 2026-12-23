@@ -163,5 +163,5 @@ section "Final" "Cleanup & Boot Configuration"
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
-    setup_ly
+    setup_ly niri
 fi
