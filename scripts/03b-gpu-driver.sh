@@ -64,4 +64,15 @@ if [ -n "$HAD_DKMS" ] && command -v dkms >/dev/null && command -v mkinitcpio >/d
     exe mkinitcpio -P || warn "The initramfs could not be updated. Before you restart the computer, run: sudo mkinitcpio -P"
 fi
 
+# 编译失败时，pacman 的钩子和上面的脚本都返回 0，所以自己核对。没装 headers 的内核不会编译，
+# 所以只要有一个内核编译好了就不警告。
+if command -v dkms >/dev/null; then
+    for conf in $(compgen -G "/usr/src/*/dkms.conf"); do
+        module=$(basename "${conf%/dkms.conf}")
+        module="${module%-*}/${module##*-}"
+        dkms status "$module" | grep -q ': installed' ||
+            warn "The kernel module $module could not be built, so this driver will not work. To try again and see the reason, run: sudo dkms install $module"
+    done
+fi
+
 log "Module 03b completed."
