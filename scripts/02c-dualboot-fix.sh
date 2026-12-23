@@ -11,8 +11,8 @@ source "$SCRIPT_DIR/00-utils.sh"
 check_root
 
 # --- GRUB Installation Check ---
-if ! command -v grub-mkconfig &>/dev/null || [ ! -f "/etc/default/grub" ]; then
-    warn "GRUB is not detected. Skipping dual-boot configuration."
+if ! command -v grub-mkconfig &>/dev/null || [ ! -f "/etc/default/grub" ] || [ ! -d /boot/grub ]; then
+    log "GRUB is not in use. Skipping dual-boot configuration."
     exit 0
 fi
 

@@ -117,7 +117,7 @@ if [ "$BT_FOUND" = true ]; then
     success "Bluetooth service enabled."
 else
     info_kv "Hardware" "Not Found"
-    warn "No Bluetooth device detected. Skipping installation."
+    log "No Bluetooth device detected. Skipping installation."
 fi
 
 # ------------------------------------------------------------------------------

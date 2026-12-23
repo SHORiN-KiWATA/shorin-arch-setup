@@ -130,7 +130,7 @@ detect_target_user() {
                 TARGET_USER="${HUMAN_USERS[$((idx - 1))]}"
                 break
             else
-                warn "Invalid selection. Please enter a valid number."
+                log "Invalid selection. Please enter a valid number."
             fi
         done
     else
@@ -154,7 +154,7 @@ detect_target_user() {
                 TARGET_USER="$NEW_USER"
                 break
             else
-                warn "Invalid username format. Use lowercase letters, numbers, '-' or '_'."
+                log "Invalid username format. Use lowercase letters, numbers, '-' or '_'."
             fi
         done
     fi

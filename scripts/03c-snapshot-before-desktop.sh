@@ -27,7 +27,7 @@ create_checkpoint() {
     
     # 0. 检查 snapper 是否安装
     if ! command -v snapper &>/dev/null; then
-        warn "Snapper tool not found. Skipping snapshot creation."
+        log "Snapper tool not found. Skipping snapshot creation."
         return
     fi
 
@@ -47,7 +47,7 @@ create_checkpoint() {
             success "Root snapshot created."
         fi
     else
-        warn "Snapper 'root' config not configured. Skipping root snapshot."
+        log "Snapper 'root' config not configured. Skipping root snapshot."
     fi
 
     # 2. Home 分区快照 (如果存在 home 配置)

@@ -69,7 +69,7 @@ while [ "$(passwd -S "$TARGET_USER" | awk '{print $2}')" = "L" ]; do
     if [ $PASSWORD_STATUS -eq 0 ]; then
         success "Password set successfully."
     elif [ -t 0 ]; then
-        warn "The password was not set. Please try again."
+        log "The password was not set. Please try again."
     else
         error "Failed to set password. Script aborted."
         exit 1

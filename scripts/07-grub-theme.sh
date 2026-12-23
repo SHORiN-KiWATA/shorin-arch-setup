@@ -11,11 +11,10 @@ source "$SCRIPT_DIR/00-utils.sh"
 check_root
 
 # ------------------------------------------------------------------------------
-# 0. Pre-check: Is GRUB installed?
+# 0. Pre-check: Is GRUB in use?
 # ------------------------------------------------------------------------------
-if ! command -v grub-mkconfig >/dev/null 2>&1; then
-    echo ""
-    warn "GRUB (grub-mkconfig) not found on this system."
+if ! command -v grub-mkconfig >/dev/null 2>&1 || [ ! -d /boot/grub ]; then
+    log "GRUB is not in use on this system."
     log "Skipping GRUB theme installation."
     exit 0
 fi

@@ -24,7 +24,7 @@ log "Checking Root filesystem..."
 ROOT_FSTYPE=$(findmnt -n -o FSTYPE /)
 
 if [ "$ROOT_FSTYPE" != "btrfs" ]; then
-    warn "Root filesystem is not Btrfs ($ROOT_FSTYPE detected)."
+    log "Root filesystem is not Btrfs ($ROOT_FSTYPE detected)."
     log "Skipping Btrfs snapshot initialization entirely."
     exit 0
 fi
