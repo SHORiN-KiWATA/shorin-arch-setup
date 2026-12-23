@@ -20,12 +20,12 @@ fi
 
 grant_temp_sudo
 
-# 装不上就停下来。重新运行时本模块会从头再来，已经装好的会跳过
+# 装不上只警告：少了这里的东西，桌面仍然能用，结束画面会再列出一次。
+# --ask 4：和已安装的包冲突时，在同一次事务里换掉旧包。不加的话，--noconfirm 会回答「不删除」并失败
 install_pkgs() {
-    if ! exe pacman -S --noconfirm --needed "$@"; then
-        error "Failed to install: $*"
-        warn "If pacman reports a package conflict above, remove the old package first. Then run the installer again."
-        exit 1
+    if ! exe pacman -S --noconfirm --ask 4 --needed "$@"; then
+        warn "Could not install: $*. To install them later, run: sudo pacman -S $*"
+        return 1
     fi
 }
 
@@ -38,18 +38,17 @@ ROOT_FSTYPE=$(findmnt -n -o FSTYPE /)
 if [ "$ROOT_FSTYPE" == "btrfs" ]; then
     log "Btrfs detected. Installing advanced snapshot management tools..."
     
-    install_pkgs btrfs-assistant xorg-xhost less
-    success "Btrfs helper tools installed."
+    install_pkgs btrfs-assistant xorg-xhost less && success "Btrfs helper tools installed."
     
-    if [ -f "/etc/default/grub" ] && command -v grub-mkconfig >/dev/null 2>&1; then
+    if [ -f "/etc/default/grub" ] && [ -d /boot/grub ] && command -v grub-mkconfig >/dev/null 2>&1; then
         log "Integrating snapshots into GRUB menu..."
-        install_pkgs grub-btrfs inotify-tools
-        
-        # 开启监听服务并重新生成菜单（这次菜单里就会多出 Snapshots 选项了！）
-        exe systemctl enable --now grub-btrfsd
-        log "Regenerating GRUB Config with Snapshot entries..."
-        exe grub-mkconfig -o /boot/grub/grub.cfg
-        success "GRUB snapshot menu integration completed."
+        if install_pkgs grub-btrfs inotify-tools; then
+            # 开启监听服务并重新生成菜单（这次菜单里就会多出 Snapshots 选项了！）
+            exe systemctl enable --now grub-btrfsd
+            log "Regenerating GRUB Config with Snapshot entries..."
+            exe grub-mkconfig -o /boot/grub/grub.cfg
+            success "GRUB snapshot menu integration completed."
+        fi
     fi
 else
     log "Root is not Btrfs. Skipping Btrfs tool installation."
@@ -64,29 +63,26 @@ log "Installing firmware..."
 install_pkgs sof-firmware alsa-ucm-conf alsa-firmware
 
 log "Installing Pipewire stack..."
-install_pkgs pipewire lib32-pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack rtkit
-
-exe systemctl --global enable pipewire pipewire-pulse wireplumber
-success "Audio setup complete."
+# 和 pulseaudio、jack2 冲突，后者经常作为 ffmpeg 等包的依赖被装上
+if install_pkgs pipewire lib32-pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack rtkit; then
+    exe systemctl --global enable pipewire pipewire-pulse wireplumber
+    success "Audio setup complete."
+fi
 
 # ------------------------------------------------------------------------------
 # 3. Input Method
 # ------------------------------------------------------------------------------
 section "Step 3/8" "Input Method (Fcitx5)"
-# 补丁版和官方版冲突，--noconfirm 时 pacman 不会替换，所以先卸载官方版。
-# 装了补丁版时 pacman -Qq fcitx5 输出的是补丁版的包名，不会再卸载一次
-if [ "$(pacman -Qq fcitx5 2>/dev/null)" = "fcitx5" ]; then
-    exe pacman -Rdd --noconfirm fcitx5
+# 补丁版和官方版冲突，--ask 4 让 pacman 直接换掉。yay 的 --useask 在 13.1.1 里没有作用。
+# 补丁版装不上时，下面的 fcitx5-configtool 会作为依赖带上官方版
+if ! exe as_user yay -S --noconfirm --ask 4 --needed fcitx5-shorin-patched-git; then
+    warn "Could not install the patched fcitx5, so the official one is used. To replace it later, run: yay -S fcitx5-shorin-patched-git"
 fi
-if ! exe as_user yay -S --noconfirm --needed fcitx5-shorin-patched-git; then
-    warn "Failed to install the patched fcitx5. Using the official one instead."
-    pacman -T fcitx5 >/dev/null || install_pkgs fcitx5
-fi
-if exe as_user yay -S --noconfirm --needed fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git; then
+FCITX_PKGS="fcitx5-configtool fcitx5-gtk fcitx5-qt fcitx5-rime rime-ice-git"
+if exe as_user yay -S --noconfirm --ask 4 --needed $FCITX_PKGS; then
     success "Fcitx5 installed."
 else
-    error "Failed to install the fcitx5 components."
-    exit 1
+    warn "Could not install the input method. To install it later, run: yay -S $FCITX_PKGS"
 fi
 
 # ------------------------------------------------------------------------------
@@ -111,10 +107,10 @@ if [ "$BT_FOUND" = true ]; then
     info_kv "Hardware" "Detected"
     
     log "Installing Bluez "
-    install_pkgs bluez bluetui
-    
-    exe systemctl enable --now bluetooth
-    success "Bluetooth service enabled."
+    if install_pkgs bluez bluetui; then
+        exe systemctl enable --now bluetooth
+        success "Bluetooth service enabled."
+    fi
 else
     info_kv "Hardware" "Not Found"
     log "No Bluetooth device detected. Skipping installation."
@@ -125,12 +121,12 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 5/8" "Power Management"
 
-# 用户可能已经在用 tuned-ppd，它和这个包冲突，这时保留用户的选择
-if exe pacman -S --noconfirm --needed power-profiles-daemon; then
+if pacman -Qq tuned-ppd &>/dev/null; then
+    # 用户自己的选择，它和 power-profiles-daemon 提供同样的功能，互相冲突
+    log "tuned-ppd is already installed. Keeping it."
+elif install_pkgs power-profiles-daemon; then
     exe systemctl enable --now power-profiles-daemon
     success "Power profiles daemon enabled."
-else
-    warn "power-profiles-daemon was not installed. The current power management stays."
 fi
 
 # ------------------------------------------------------------------------------
@@ -138,15 +134,11 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 6/8" "Useful Tools"
 
-if exe pacman -S --noconfirm --needed fastfetch gdu btop cmatrix lolcat sl; then
-    success "Useful tools installed."
-else
-    warn "Some useful tools could not be installed."
-fi
+install_pkgs fastfetch gdu btop cmatrix lolcat sl && success "Useful tools installed."
 
 if [ -n "$(lspci -d 1002::03xx)" ]; then
     log "AMD GPU detected. Installing rocm-smi-lib so btop can show it..."
-    exe pacman -S --noconfirm --needed rocm-smi-lib
+    install_pkgs rocm-smi-lib
 fi
 
 # ------------------------------------------------------------------------------
@@ -173,14 +165,16 @@ fi
 # ------------------------------------------------------------------------------
 section "Step 8/8" "Flatpak"
 
-install_pkgs flatpak
-exe flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-
-if [ "$CN_MIRROR" == "1" ]; then
-    info_kv "Region" "China Optimization Active"
-    select_flathub_mirror
-else
-    log "Using Global Sources."
+FLATHUB_REPO="https://dl.flathub.org/repo/flathub.flatpakrepo"
+if install_pkgs flatpak; then
+    if ! exe flatpak remote-add --if-not-exists flathub "$FLATHUB_REPO"; then
+        warn "Could not add Flathub, so Flatpak apps cannot be installed. To add it later, run: sudo flatpak remote-add --if-not-exists flathub $FLATHUB_REPO"
+    elif [ "$CN_MIRROR" == "1" ]; then
+        info_kv "Region" "China Optimization Active"
+        select_flathub_mirror
+    else
+        log "Using Global Sources."
+    fi
 fi
 
 log "Module 02b completed."
