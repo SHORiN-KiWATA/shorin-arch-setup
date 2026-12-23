@@ -333,11 +333,7 @@ sudo -u $TARGET_USER mkdir -p $HOME_DIR/.config
 
 log "Copying dotfiles..."
 if [ -d "$GNOME_DOTFILES_DIR" ]; then
-    # 以用户身份复制，否则家目录里的 .vimrc 和 .gtkrc-2.0 会属于 root
-    if ! force_copy "$GNOME_DOTFILES_DIR/." "$HOME_DIR"; then
-        error "Failed to deploy dotfiles."
-        exit 1
-    fi
+    force_copy "$GNOME_DOTFILES_DIR/." "$HOME_DIR"
 else
     warn "Dotfiles directory not found: $GNOME_DOTFILES_DIR"
 fi
