@@ -40,6 +40,8 @@ button {
     /* Avoid rounded borders under each button name */
     border: none;
     border-radius: 0;
+    /* The adw-gtk3 theme makes button text bold */
+    font-weight: normal;
 }
 
 /* https://github.com/Alexays/Waybar/wiki/FAQ#the-workspace-buttons-have-a-strange-hover-effect */
