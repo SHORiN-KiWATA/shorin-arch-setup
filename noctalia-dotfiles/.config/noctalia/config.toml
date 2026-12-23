@@ -129,12 +129,6 @@ transition = []
 [notification]
 keep_dismissed_in_history = false
 
-# 所有通知都在 8 秒后消失，不管程序要求显示多久
-[notification.filter.fixed-duration]
-match_content = ".*"
-allow_permanent = false
-override_duration = 8000
-
 [osd]
 position = "top_right"
 hide_delay_ms = 2000
