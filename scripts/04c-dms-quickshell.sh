@@ -45,7 +45,8 @@ DMS_URL="https://install.duxlabs.dev"
 log "Downloading DMS installer wrapper..."
 # 上次中断留下的文件属于目标用户，fs.protected_regular 不允许 root 在 /tmp 里覆盖它，所以先删除
 rm -f "$INSTALLER_SCRIPT"
-if curl -fsSL "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
+# 这个文件只有几 KB。不设时限的话，连不上时 curl 要等几分钟，期间没有任何输出，看起来像卡死了
+if curl -fsSL --max-time 30 "$DMS_URL" -o "$INSTALLER_SCRIPT"; then
     chmod +x "$INSTALLER_SCRIPT"
     chown "$TARGET_USER" "$INSTALLER_SCRIPT"
     
