@@ -113,7 +113,10 @@ if command -v flatpak &>/dev/null; then
     as_user flatpak override --user --filesystem="$HOME_DIR/.themes"
     as_user flatpak override --user --filesystem=xdg-config/gtk-4.0
     as_user flatpak override --user --filesystem=xdg-config/gtk-3.0
-    as_user flatpak override --user --env=GTK_THEME=adw-gtk3-dark
+    # 用户换过主题时不改
+    if [[ "$CURRENT_GTK_THEME" == "'adw-gtk3-dark'" ]]; then
+        as_user flatpak override --user --env=GTK_THEME=adw-gtk3-dark
+    fi
     as_user flatpak override --user --filesystem=xdg-config/fontconfig
 fi
 run_hide_desktop_file
