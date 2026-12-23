@@ -39,6 +39,9 @@ if ! flock -n 9; then
     RESULT="If its terminal was closed, wait. The computer restarts by itself when it is finished."
     stop "A rollback is already running."
 fi
+# Ctrl+Z would stop this command while it holds the lock. If its terminal were closed then, sudo would
+# never continue it, not even at the question below. So this is ignored from here to the end.
+trap '' TSTP
 
 # 2. Check Dependencies
 command -v snapper &> /dev/null || stop "Snapper is not installed."
