@@ -81,7 +81,9 @@ exe as_user "$AUR_HELPER" -S --noconfirm --needed $FM_PKGS2
 # 创建模板文件
 as_user mkdir -p "$HOME_DIR/Templates"
 as_user touch "$HOME_DIR/Templates/new" "$HOME_DIR/Templates/new.sh"
-as_user bash -c "echo '#!/usr/bin/env bash' >> '$HOME_DIR/Templates/new.sh'"
+if ! grep -q '^#!' "$HOME_DIR/Templates/new.sh"; then
+    as_user bash -c "echo '#!/usr/bin/env bash' >> '$HOME_DIR/Templates/new.sh'"
+fi
 chown -R "$TARGET_USER:" "$HOME_DIR/Templates"
 # Nautilus 配置
 log "Applying Nautilus bugfixes and bookmarks..."
@@ -122,7 +124,7 @@ if command -v flatpak &>/dev/null; then
     as_user flatpak override --user --filesystem=xdg-config/gtk-3.0
     as_user flatpak override --user --env=GTK_THEME=adw-gtk3-dark
     as_user flatpak override --user --filesystem=xdg-config/fontconfig
-    as_user ln -sf /usr/share/themes "$HOME_DIR/.local/share/themes"
+    as_user ln -sfn /usr/share/themes "$HOME_DIR/.local/share/themes"
 fi
 
 # === Theme Components & Browser ===
