@@ -99,7 +99,9 @@ fi
 
 # --- 7. Tools ---
 section "Minimal Labwc" "Tools"
-TOOLS_PKGS=(linuxqq-wayland-fix-git imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
+TOOLS_PKGS=(imv cliphist wl-clipboard cliphist-tui-git shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp opencode rime-wanxiang-gram-zh-hans shorin-proton-wrapper-git)
+# 已经装了正式版时不再装 -git 版，两者互相冲突
+pacman -T linuxqq-wayland-fix >/dev/null || TOOLS_PKGS+=(linuxqq-wayland-fix-git)
 echo "${TOOLS_PKGS[*]}" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed "${TOOLS_PKGS[@]}" || exit 1
 

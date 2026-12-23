@@ -79,7 +79,9 @@ fi
 
 # --- 4. Core Components ---
 section "Minimal Niri" "Core Components"
-NIRI_PKGS=(linuxqq-wayland-fix-git niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
+NIRI_PKGS=(niri xwayland-satellite xdg-desktop-portal-gnome fuzzel waybar polkit-gnome mako qt5-wayland qt6-wayland brightnessctl xorg-xhost wlsunset)
+# 已经装了正式版时不再装 -git 版，两者互相冲突
+pacman -T linuxqq-wayland-fix >/dev/null || NIRI_PKGS+=(linuxqq-wayland-fix-git)
 echo "${NIRI_PKGS[*]}" >> "$VERIFY_LIST"
 exe as_user "$AUR_HELPER" -S --noconfirm --needed "${NIRI_PKGS[@]}" || exit 1
 
