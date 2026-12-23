@@ -83,9 +83,9 @@ echo "$FM_PKGS" >> "$VERIFY_LIST"
 exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None $FM_PKGS
 
 # ==============================================================================
-#  input method
+#  language & input method
 # ==============================================================================
-section "Config" "input method"
+section "Config" "language & input method"
 
 IM_PKGS="rime-wanxiang-gram-zh-hans"
 echo "$IM_PKGS" >> "$VERIFY_LIST"
@@ -101,9 +101,15 @@ fi
 # Hyprland doesn't process XDG autostart entries, so fcitx5 has to be started here.
 HYPR_USER_CONFIG="$HOME_DIR/.config/caelestia/hypr-user.lua"
 if ! grep -qs "fcitx5" "$HYPR_USER_CONFIG"; then
-    log "Enabling fcitx5 in $HYPR_USER_CONFIG..."
+    log "Writing language and fcitx5 settings to $HYPR_USER_CONFIG..."
+    # Programs started from the shell inherit Hyprland's environment. Those started by D-Bus or systemd,
+    # such as the file chooser, don't: "true" makes Hyprland export the language to them as well.
     as_user mkdir -p "$HOME_DIR/.config/caelestia"
     as_user tee -a "$HYPR_USER_CONFIG" >/dev/null <<'EOT'
+
+-- language
+hl.env("LANG", "zh_CN.UTF-8", true)
+hl.env("LANGUAGE", "zh_CN:en", true)
 
 -- fcitx5
 hl.env("XMODIFIERS", "@im=fcitx")

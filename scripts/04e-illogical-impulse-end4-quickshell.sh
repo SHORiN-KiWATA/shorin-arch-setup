@@ -93,9 +93,9 @@ else
 fi
 
 # ==============================================================================
-#  input method
+#  language & input method
 # ==============================================================================
-section "Config" "input method"
+section "Config" "language & input method"
 
 IM_PKGS="rime-wanxiang-gram-zh-hans"
 echo "$IM_PKGS" >> "$VERIFY_LIST"
@@ -110,8 +110,14 @@ fi
 # custom 目录是上游留给用户的，更新时不会覆盖。Hyprland 不处理 XDG 自启动，所以在这里启动 fcitx5。
 HYPR_CUSTOM_EXECS="$HOME_DIR/.config/hypr/custom/execs.lua"
 if ! grep -qs "fcitx5" "$HYPR_CUSTOM_EXECS"; then
-    log "Enabling fcitx5 in $HYPR_CUSTOM_EXECS..."
+    log "Writing language and fcitx5 settings to $HYPR_CUSTOM_EXECS..."
+    # 从面板启动的程序继承 Hyprland 的环境变量。文件选择窗口等由 D-Bus 或 systemd 启动的程序不继承，
+    # 语言变量的第三个参数 true 让 Hyprland 也交给它们。
     as_user tee -a "$HYPR_CUSTOM_EXECS" >/dev/null <<'EOT'
+
+-- 语言
+hl.env("LANG", "zh_CN.UTF-8", true)
+hl.env("LANGUAGE", "zh_CN:en", true)
 
 -- fcitx5
 hl.env("XMODIFIERS", "@im=fcitx")
