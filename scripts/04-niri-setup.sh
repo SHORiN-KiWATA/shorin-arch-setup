@@ -64,7 +64,7 @@ section "Step 3/3" "Cleanup & Boot Configuration"
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped."
 else
-    setup_ly
+    setup_ly niri
 fi
 trap - ERR
 success "Module 04 completed successfully. Shorin Niri is ready!"
