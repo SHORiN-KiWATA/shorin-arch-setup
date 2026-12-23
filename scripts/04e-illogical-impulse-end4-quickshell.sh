@@ -187,6 +187,8 @@ if curl -fsSL "$II_URL" -o "$INSTALLER_SCRIPT"; then
     as_user env -C "$END4_DIR" "${END4_ENV[@]}" ./setup install \
         --force --skip-allgreeting --skip-alldeps --skip-backup || end4_failed
     PKGS_BEFORE=""
+    # iNiR、DMS 会挂到 Hyprland 的会话上，登录后和 End4 的面板同时启动。niri 会话里的保留。
+    as_user rm -f "$HOME_DIR"/.config/systemd/user/hyprland-session.target.wants/{inir,dms}.service
     success "Illogical Impulse End4 installed successfully."
 else
     error "Failed to download installer script from $II_URL."

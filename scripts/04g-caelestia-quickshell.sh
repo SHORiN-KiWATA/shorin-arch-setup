@@ -120,6 +120,8 @@ log "Installing the Caelestia dotfiles..."
 RESTORE_CONFIGS=true
 if exe as_user env -C "$HOME_DIR" dbus-run-session -- caelestia install --noconfirm; then
     RESTORE_CONFIGS=false
+    # iNiR and DMS hook into the Hyprland session and would start next to Caelestia's panel. Keep them in niri.
+    as_user rm -f "$HOME_DIR"/.config/systemd/user/hyprland-session.target.wants/{inir,dms}.service
     success "Caelestia installation completed."
 else
     # Don't go on: enabling the display manager and marking this module as completed
