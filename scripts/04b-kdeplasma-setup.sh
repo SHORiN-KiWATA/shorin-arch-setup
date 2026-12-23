@@ -20,9 +20,6 @@ if ! command -v fzf &> /dev/null; then
     pacman -S --noconfirm fzf >/dev/null 2>&1
 fi
 
-SKIP_REQUESTED=false
-trap 'SKIP_REQUESTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
-
 section "Phase 4b" "KDE Plasma Environment"
 
 # ------------------------------------------------------------------------------
@@ -164,6 +161,8 @@ if [ -f "$LIST_FILE" ]; then
 
         log "Verifying batch installation..."
         FAILED_APPS=()
+        # Only in this loop, Ctrl+C skips the current package instead of stopping the installer
+        trap 'SKIP_REQUESTED=true; echo -e "\n   ${H_YELLOW}>>> Operation cancelled by user (Ctrl+C). Skipping...${NC}"' INT
         for pkg in "${MISSING_APPS[@]}"; do
             SKIP_REQUESTED=false
             for (( i=1; i<=3; i++ )); do
@@ -172,12 +171,17 @@ if [ -f "$LIST_FILE" ]; then
                 log "'$pkg' is not installed. Installing it individually ($i/3), press Ctrl+C to skip it..."
                 exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
 
-                # yay exits with 1 on Ctrl+C, so the INT trap tells a skip from a failure
-                [ "$SKIP_REQUESTED" = true ] && break
+                # yay exits with 1 on Ctrl+C, so the INT trap tells a skip from a failure.
+                # pacman still finishes the package it is writing and holds the database lock.
+                if [ "$SKIP_REQUESTED" = true ]; then
+                    wait_for_pacman
+                    break
+                fi
             done
 
             pacman -T "$pkg" >/dev/null || FAILED_APPS+=("$pkg")
         done
+        trap 'exit 130' INT
 
         # 可选的软件装不上不影响桌面，只警告。也不写进 Verify 列表，否则 05-verify 会停止安装
         if [ ${#FAILED_APPS[@]} -gt 0 ]; then
