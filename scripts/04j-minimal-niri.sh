@@ -113,8 +113,14 @@ if [[ -z "$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)$(as_user 
     as_user dbus-run-session gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark
     as_user dbus-run-session gsettings set org.gnome.desktop.interface color-scheme prefer-dark
 fi
-if [[ "$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)" == *adw-gtk3* ]]; then
+CURRENT_GTK_THEME=$(as_user dconf read /org/gnome/desktop/interface/gtk-theme)
+GTK_CSS="$HOME_DIR/.config/gtk-3.0/gtk.css"
+if [[ "$CURRENT_GTK_THEME" == *adw-gtk3* ]]; then
     force_copy "$PARENT_DIR/resources/minimal-gtk-3.0/." "$HOME_DIR/.config/gtk-3.0"
+elif cmp -s "$PARENT_DIR/resources/minimal-gtk-3.0/gtk.css" "$GTK_CSS"; then
+    # 以前部署的，用户后来换了主题。内容改过的不动
+    log "Removing the Thunar style, because it only works with the adw-gtk3 theme."
+    exe as_user rm -f "$GTK_CSS"
 fi
 
 disable_panel_services
