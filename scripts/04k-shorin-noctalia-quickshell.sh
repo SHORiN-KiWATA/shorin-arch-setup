@@ -74,10 +74,9 @@ as_user sed -i "s/shorin/$TARGET_USER/g" "$HOME_DIR/.config/gtk-3.0/bookmarks"
 # --- Terminal Utilities ---
 section "Shorin Noctalia" "Terminal Utilities"
 log "Installing terminal utilities..."
-TERM_PKGS=(xdg-terminal-exec bat fuzzel shorin-screenrec-menu-git gpu-screen-recorder ttf-googlesanscode-nerd ttf-maplemono-nf-cn eza zoxide starship jq fish libnotify imv cava yazi litemiyu-bin imagemagick wl-clipboard shorin-contrib-git shorin-proton-wrapper-git slurp opencode rime-wanxiang-gram-zh-hans)
-# 已经装了 AUR 正式版 linuxqq-wayland-fix 时不再装 -git，两个包互相冲突
-pacman -T linuxqq-wayland-fix >/dev/null || TERM_PKGS+=(linuxqq-wayland-fix-git)
-install_desktop_pkgs "${TERM_PKGS[@]}"
+install_desktop_pkgs xdg-terminal-exec fish starship zoxide eza bat yazi cava imv fuzzel libnotify wl-clipboard \
+    ttf-googlesanscode-nerd ttf-maplemono-nf-cn jq imagemagick slurp gpu-screen-recorder shorin-screenrec-menu-git \
+    shorin-contrib-git shorin-proton-wrapper-git litemiyu-bin opencode linuxqq-wayland-fix rime-wanxiang-gram-zh-hans
 
 # 可有可无的软件，装不上时只警告：终端图片预览、GTK 外观设置、录屏菜单的两个备用后端
 mapfile -t OPTIONAL_PKGS < <(pacman -T timg nwg-look wf-recorder wl-screenrec-git)
