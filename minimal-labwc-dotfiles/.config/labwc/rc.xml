@@ -56,11 +56,12 @@
       <action name="PreviousWindow" />
     </keybind>
     <keybind key="W-Tab">
-      <action name="ShowMenu" menu="client-list-combined-menu" />
-      <position>
-        <x>center</x>
-        <y>center</y>
-      </position>
+      <action name="ShowMenu" menu="client-list-combined-menu">
+        <position>
+          <x>center</x>
+          <y>center</y>
+        </position>
+      </action>
     </keybind>
     <keybind key="W-t">
       <action name="Execute" command="lab-sensible-terminal" />
