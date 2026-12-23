@@ -237,11 +237,12 @@ log "Downloading extensions..."
 # 错误输出写进日志：每装一个扩展它都会提示一次无法重启 GNOME Shell。
 # 它下载时没有超时，查询任何一个扩展出错就一个也不装，失败时退出码还可能是 0，
 # 所以在这里限时，按文件检查结果，缺的再试，一共三次。
-# --foreground：不加的话按 Ctrl+C 停不下正在进行的下载
+# --foreground：不加的话按 Ctrl+C 停不下正在进行的下载。
+# -k 1：它收到 Ctrl+C 只跳过当前这个扩展，会接着装下一个，所以一秒后强制结束
 MISSING_EXTENSIONS=("${EXTENSION_LIST[@]}")
 for attempt in 1 2 3; do
     log "Attempt $attempt of 3: ${#MISSING_EXTENSIONS[@]} extensions left, this can take up to 3 minutes..."
-    as_user timeout --foreground 3m gnome-extensions-cli --filesystem install "${MISSING_EXTENSIONS[@]}" 2>>"$TEMP_LOG_FILE"
+    as_user timeout --foreground -k 1 3m gnome-extensions-cli --filesystem install "${MISSING_EXTENSIONS[@]}" 2>>"$TEMP_LOG_FILE"
     MISSING_EXTENSIONS=()
     for ext in "${EXTENSION_LIST[@]}"; do
         [ -f "$HOME_DIR/.local/share/gnome-shell/extensions/$ext/metadata.json" ] || MISSING_EXTENSIONS+=("$ext")
