@@ -41,6 +41,8 @@ section "Step 1/4" "Plasma Core"
 
 log "Installing KDE Plasma Meta & Apps..."
 KDE_PKGS="plasma-meta konsole dolphin kate firefox qt6-multimedia-ffmpeg pipewire-jack plasma-login-manager"
+# Konsole 默认运行 fish，config.fish 每次启动都用到后面四个，缺了 ls、cat 就不能用
+KDE_PKGS+=" fish starship zoxide eza bat"
 
 # 注入 Verify 列表
 echo "$KDE_PKGS" >> "$VERIFY_LIST"
@@ -68,57 +70,6 @@ chmod 440 "$SUDO_TEMP_FILE"
 section "Step 2/4" "KDE Dependencies"
 
 LIST_FILE="$PARENT_DIR/kde-applist.txt"
-UNDO_SCRIPT="$PARENT_DIR/undochange.sh"
-
-# --- Critical Failure Handler ---
-critical_failure_handler() {
-    local failed_pkg="$1"
-    
-    # Ctrl+C at the prompt below aborts instead of skipping a package
-    trap - INT
-    
-    echo ""
-    echo -e "\033[0;31m################################################################\033[0m"
-    echo -e "\033[0;31m#                                                              #\033[0m"
-    echo -e "\033[0;31m#   CRITICAL INSTALLATION FAILURE DETECTED                     #\033[0m"
-    echo -e "\033[0;31m#   Package: $failed_pkg                                       #\033[0m"
-    echo -e "\033[0;31m#   Status: Package not found after install attempt.           #\033[0m"
-    echo -e "\033[0;31m#                                                              #\033[0m"
-    echo -e "\033[0;31m#   Would you like to restore snapshot (undo changes)?         #\033[0m"
-    echo -e "\033[0;31m################################################################\033[0m"
-    echo ""
-
-    while true; do
-        # No input available (EOF): abort and leave the snapshots alone
-        read -p "Execute System Recovery? [y/n]: " -r choice || choice="n"
-        case "$choice" in 
-            [yY][eE][sS]|[yY]) 
-                if [ -f "$UNDO_SCRIPT" ]; then
-                    warn "Executing recovery script: $UNDO_SCRIPT"
-                    bash "$UNDO_SCRIPT"
-                    exit 1
-                else
-                    error "Recovery script not found at: $UNDO_SCRIPT"
-                    exit 1
-                fi
-                ;;
-            [nN][oO]|[nN])
-                warn "User chose NOT to recover. System might be in a broken state."
-                error "Installation aborted due to failure in: $failed_pkg"
-                exit 1
-                ;;
-            *)
-                echo -e "\033[1;33mInvalid input. Please enter 'y' to recover or 'n' to abort.\033[0m"
-                ;;
-        esac
-    done
-}
-
-# --- Verification Function ---
-verify_installation() {
-    local pkg="$1"
-    if pacman -Q "$pkg" &>/dev/null; then return 0; else return 1; fi
-}
 
 if [ -f "$LIST_FILE" ]; then
     
@@ -208,28 +159,28 @@ if [ -f "$LIST_FILE" ]; then
         exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "${SELECTED_APPS[@]}"
 
         log "Verifying batch installation..."
+        FAILED_APPS=()
         for pkg in "${SELECTED_APPS[@]}"; do
             SKIP_REQUESTED=false
             for (( i=1; i<=3; i++ )); do
-                verify_installation "$pkg" && break
+                pacman -Q "$pkg" &>/dev/null && break
 
-                warn "'$pkg' is not installed. Installing it individually ($i/3), press Ctrl+C to skip it..."
+                log "'$pkg' is not installed. Installing it individually ($i/3), press Ctrl+C to skip it..."
                 exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None "$pkg"
 
                 # yay exits with 1 on Ctrl+C, so the INT trap tells a skip from a failure
                 [ "$SKIP_REQUESTED" = true ] && break
             done
 
-            if verify_installation "$pkg"; then
-                # 注入 Verify 列表 (跳过的包不写入，否则 05-verify 会判定安装不完整)
-                echo "$pkg" >> "$VERIFY_LIST"
-            elif [ "$SKIP_REQUESTED" = true ]; then
-                warn "Skipped '$pkg' by user request (Ctrl+C)."
-            else
-                critical_failure_handler "$pkg"
-            fi
+            pacman -Q "$pkg" &>/dev/null || FAILED_APPS+=("$pkg")
         done
-        success "Selected packages verified."
+
+        # 可选的软件装不上不影响桌面，只警告。也不写进 Verify 列表，否则 05-verify 会停止安装
+        if [ ${#FAILED_APPS[@]} -gt 0 ]; then
+            warn "These packages were not installed: ${FAILED_APPS[*]}. To install them later, run: yay -S ${FAILED_APPS[*]}"
+        else
+            success "All selected packages are installed."
+        fi
     fi
 
 else
@@ -315,10 +266,10 @@ section "Config" "Hiding useless .desktop files"
 log "Hiding useless .desktop files"
 run_hide_desktop_file
 # 这两个包可以在上面的菜单里取消勾选
-if verify_installation shorin-contrib-git; then
+if command -v shorin >/dev/null; then
     as_user shorin link
 fi
-if verify_installation litemiyu-bin; then
+if command -v litemiyu >/dev/null; then
     as_user litemiyu shellhook install --shell fish --replace
 fi
 

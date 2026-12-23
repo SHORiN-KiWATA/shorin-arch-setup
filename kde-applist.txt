@@ -1,13 +1,8 @@
-# --- Shell & Terminal Enhancements ---
-fish                                     # Friendly Interactive Shell
-starship                                 # Cross-shell customizable prompt
-eza                                      # Modern replacement for 'ls' (with icons)
-zoxide                                   # Smarter 'cd' command (directory jumper)
+# --- Terminal Tools ---
 fastfetch                                # Fast system information fetcher (Neofetch alternative)
 imagemagick                              # Powerful image manipulation tools (CLI)
 jq                                       # Command-line JSON processor
 timg                                     # Terminal image and video viewer
-bat                                      # Better 'cat' command
 yazi				         # TUI file manager
 # --- KDE Applications ---
 ark                                      # Archiving Tool (Zip, Tar, 7z GUI)
