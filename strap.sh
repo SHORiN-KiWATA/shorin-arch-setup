@@ -60,7 +60,8 @@ run_as_root() {
             printf "%bError: 'sudo' command not found. Please run this script as root.%b\n" "$RED" "$NC"
             exit 1
         fi
-        sudo "$@"
+        # sudo 默认丢掉代理变量，不传过去的话，安装过程中的下载都不走用户设置的代理
+        sudo --preserve-env=http_proxy,https_proxy,all_proxy,no_proxy,HTTP_PROXY,HTTPS_PROXY,ALL_PROXY,NO_PROXY "$@"
     fi
 }
 
@@ -204,7 +205,7 @@ done
 
 # 4. 如果 pv 是本脚本安装的，则在使用后卸载
 if [ "$INSTALLED_PV_FLAG" -eq 1 ]; then
-    run_as_root pacman -Rns --noconfirm pv >/dev/null 2>&1
+    run_as_root pacman -Rns --noconfirm pv >/dev/null 2>&1 || true
 fi
 
 # 5. 运行安装
