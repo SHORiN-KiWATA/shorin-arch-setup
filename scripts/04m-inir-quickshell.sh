@@ -176,10 +176,6 @@ section "Config" "screenshare"
 
 echo "xdg-desktop-portal-gnome" >> "$VERIFY_LIST"
 exe pacman -S --noconfirm --needed xdg-desktop-portal-gnome
-if ! grep -q '/usr/lib/xdg-desktop-portal-gnome' "$INIR_AUTOSTART_CONFIG"; then
-    log "Configuring environment in niri config.kdl"
-    echo 'spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=niri & /usr/lib/xdg-desktop-portal-gnome"' >> "$DMS_NIRI_CONFIG_FILE"
-fi
 
 run_hide_desktop_file
 
