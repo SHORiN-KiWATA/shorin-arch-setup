@@ -403,8 +403,10 @@ else
     fi
 fi
 
-# The command from the README downloads everything again and starts from the beginning
-RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo }bash $BASE_DIR/install.sh
+# The command from the README downloads everything again and starts from the beginning.
+# sudo drops the proxy settings of the user, so name those that are set, like strap.sh does.
+PROXY_VARS=$(compgen -e | grep -ixE '(http|https|all|no)_proxy' | paste -sd,)
+RESUME_HINT="To continue from this step, run: ${SUDO_USER:+sudo ${PROXY_VARS:+--preserve-env=$PROXY_VARS }}bash $BASE_DIR/install.sh
      If the computer was restarted since, run the command from the README again."
 
 interrupted() {
