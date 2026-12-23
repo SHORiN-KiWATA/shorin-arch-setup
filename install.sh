@@ -258,11 +258,12 @@ sys_dashboard() {
 
 # --- Main Execution ---
 
-if [ ! -f "$STATE_FILE" ]; then
-    touch "$STATE_FILE"
-    # Fresh run: a list left by an earlier failed run would make 05-verify-desktop.sh fail.
-    rm -f /tmp/shorin_install_verify.list
-fi
+if [ ! -f "$STATE_FILE" ]; then touch "$STATE_FILE"; fi
+
+# The desktop module writes this list for 05-verify-desktop.sh. One left by an earlier
+# run may belong to another desktop and would fail the check.
+VERIFY_LIST="/tmp/shorin_install_verify.list"
+rm -f "$VERIFY_LIST"
 
 log "Initializing installer sequence..."
 sleep 0.5
@@ -430,6 +431,8 @@ for module in "${MODULES[@]}"; do
         exit 130
     else
         write_log "FATAL" "Module $module failed with exit code $exit_code"
+        # Something is missing from the desktop: install it again next time, not only check again.
+        if [ "$module" == "05-verify-desktop.sh" ]; then sed -i '/^04/d' "$STATE_FILE"; fi
         error "Module execution failed."
         exit 1
     fi
@@ -452,7 +455,6 @@ for dir in /var/cache/pacman/pkg/download-*/; do
     fi
 done
 
-VERIFY_LIST="/tmp/shorin_install_verify.list"
 rm -f "$VERIFY_LIST"
 
 if command -v grub-mkconfig >/dev/null && [ -d /boot/grub ]; then
