@@ -116,10 +116,18 @@ section "Final" "Auto-Login & Cleanup"
 
 log "Cleaning up legacy TTY autologin configs..."
 
-if [[ "$SKIP_DM" == false ]]; then
-    as_user "$AUR_HELPER" -S --noconfirm --needed dux-greeter-bin
-    
-    DMS_PRIVESC=sudo as_user dms-greeter install --yes < /dev/null
+if [ "$SKIP_DM" = true ]; then
+    warn "You will need to start your session manually from the TTY."
+else
+    log "Installing DMS greeter..."
+    if ! exe as_user "$AUR_HELPER" -S --noconfirm --needed dux-greeter-bin; then
+        critical_failure_handler "Failed to install dux-greeter-bin"
+    fi
+
+    # 必须指定 --compositor：装有多个合成器时，--yes 不会选择，而是直接报错退出
+    if ! DMS_PRIVESC=sudo exe as_user dms-greeter install --yes --compositor niri < /dev/null; then
+        critical_failure_handler "Failed to configure the DMS greeter."
+    fi
 fi
 
 success "Shorin DMS Niri Installation Complete!"
