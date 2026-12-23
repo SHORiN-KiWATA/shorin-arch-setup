@@ -74,12 +74,16 @@ GNOME_BASE_PKGS="gnome-shell gnome-backgrounds gnome-tweaks gdm ghostty celluloi
 install_pkgs $GNOME_BASE_PKGS
 
 # Enable Display Manager (GDM)
-# 必须紧跟在装好 gdm 之后：后面的步骤失败时，重新运行会把已安装的 gdm 当成冲突，不再启用
 if [ "$SKIP_DM" = true ]; then
     log "Display Manager setup skipped (Conflict found or user opted out)."
 else
     log "Enabling GDM..."
-    exe systemctl enable gdm.service && success "GDM enabled."
+    # --force：走到这里说明没有启用其他登录管理器，只会换掉卸载它们之后留下的失效链接
+    if ! exe systemctl enable --force gdm.service; then
+        error "GDM could not be enabled, so there would be no login screen after a reboot. Fix the problem above, then run the installer again."
+        exit 1
+    fi
+    success "GDM enabled."
 fi
 
 GNOME_FM_PKGS="ffmpegthumbnailer gvfs-smb nautilus-open-any-terminal file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav nautilus icoextract python-pillow"
