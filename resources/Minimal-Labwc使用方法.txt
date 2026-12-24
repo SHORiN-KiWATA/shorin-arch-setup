@@ -82,7 +82,7 @@ Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 ad
 
 
 【如果不想要了或者安装失败了可以回档】
-如果根分区是 Btrfs，/usr/local/bin 下有两个脚本可以用来回档到运行脚本之前的状态。其他文件系统不支持快照，不会安装这两个脚本，也不能这样回档。
+如果根分区是 Btrfs，/usr/local/bin 下有两个脚本可以用来回档到运行脚本之前的状态。
 回到安装桌面前：shorin-de-undochange
 回到运行脚本前：shorin-undochange
 
@@ -91,7 +91,7 @@ Thunar 的外观由 ~/.config/gtk-3.0/gtk.css 决定，只适合 adw-gtk3 和 ad
 请一定使用sysup命令更新系统，不要直接pacman -Syu。更新时要注意是否有重要新闻。如果根分区是 Btrfs，sysup 命令会在更新前自动创建 quicksave-sysup 快照，更新后出现问题可以从任意快照启动项进入系统，运行 quickload 命令回档。
 
 2. 系统清理
-clean命令可以清理软件包缓存、回收站、截图、录屏、超数量上限的快照、btrfs备份子卷等内容。clean all命令可以更进一步，清理所有软件包缓存和旧快照，只保留Before开头的快照和最新的quicksave。home目录下的.cache文件内的文件也都是可以安全删除的缓存，不过一股脑删除可能会少用户登录什么的，可以使用gdu寻找大文件删除。
+clean命令可以清理软件包缓存、回收站、截图、录屏、超数量上限的快照、btrfs备份子卷等内容。clean all命令可以更进一步，清理所有软件包缓存和快照，只保留Before开头的快照和最新的quicksave。home目录下的.cache文件内的文件也都是可以安全删除的缓存，不过一股脑删除可能会少用户登录什么的，可以使用gdu寻找大文件删除。
 
 3. 快速存档
 快速存档只能在 Btrfs 上使用。活用btrfs快照存档，我的quicksave命令可以快速创建描述为quicksave的快照，做不了解的事情记得先快速存档（Mod+F5），我设置了合理的快照数量限制，不用担心快照占用磁盘空间，放心存。
