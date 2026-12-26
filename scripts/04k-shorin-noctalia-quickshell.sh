@@ -54,8 +54,7 @@ log "Installing Nautilus, Thunar and dependencies..."
 install_desktop_pkgs nautilus nautilus-open-any-terminal thunar thunar-archive-plugin thunar-volman xdg-desktop-portal-gtk \
     gvfs-smb gvfs-mtp gvfs-gphoto2 file-roller gnome-keyring gst-plugins-base gst-plugins-good gst-libav \
     tumbler ffmpegthumbnailer poppler-glib webp-pixbuf-loader libgsf icoextract python-pillow
-# Thunar 右键菜单里的「粘贴为链接」「粘贴图片」「在此处打开 VSCode」由它提供
-install_optional_pkgs thunar-smart-actions-git
+install_thunar_actions
 # 创建模板文件
 as_user mkdir -p "$HOME_DIR/Templates"
 as_user touch "$HOME_DIR/Templates/new"

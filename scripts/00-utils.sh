@@ -519,6 +519,19 @@ install_desktop_pkgs() {
     fi
 }
 
+# r14 起由插件提供桌面配置中原有的全部 Thunar 操作。
+install_thunar_actions() {
+    local requirement='thunar-smart-actions-git>=r14'
+    if ! pacman -T "$requirement" >/dev/null; then
+        exe as_user yay -S --noconfirm --needed --answerdiff=None --answerclean=None thunar-smart-actions-git || exit 1
+    fi
+    if ! pacman -T "$requirement" >/dev/null; then
+        error "Please update thunar-smart-actions-git to r14 or later."
+        exit 1
+    fi
+    echo thunar-smart-actions-git >> "$VERIFY_LIST"
+}
+
 # 用法: install_optional_pkgs 包...
 # 给桌面脚本装没有也能用的软件：装不上只警告，不写进核对清单。先一起装，失败了再逐个装，这样一个包
 # 装不上不影响其他的。和用户已有的包冲突时不换掉，因为不值得为可选软件删用户的包。

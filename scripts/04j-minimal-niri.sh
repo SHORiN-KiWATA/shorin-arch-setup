@@ -93,6 +93,7 @@ FM_PKGS1=(ffmpegthumbnailer gvfs-smb file-roller gnome-keyring gst-plugins-base 
 FM_PKGS2=(xdg-desktop-portal-gtk thunar tumbler poppler-glib thunar-archive-plugin thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf)
 install_desktop_pkgs "${FM_PKGS1[@]}"
 install_desktop_pkgs "${FM_PKGS2[@]}"
+install_thunar_actions
 
 install_desktop_pkgs xdg-terminal-exec
 
@@ -117,7 +118,7 @@ section "Minimal Niri" "Tools"
 TOOLS_PKGS=(imv cliphist wl-clipboard shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol pulsemixer satty)
 install_desktop_pkgs "${TOOLS_PKGS[@]}"
 # 没有也不影响使用桌面，装不上只警告
-OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
+OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git)
 install_optional_pkgs "${OPTIONAL_PKGS[@]}"
 
 # --- GTK 主题 ---

@@ -83,6 +83,7 @@ install_desktop_pkgs "${TERMINAL_PKGS[@]}"
 section "Minimal Labwc" "File Manager"
 FM_PKGS2=(xdg-desktop-portal-gtk gnome-keyring thunar tumbler poppler-glib thunar-archive-plugin file-roller thunar-volman gvfs-mtp gvfs-gphoto2 webp-pixbuf-loader libgsf icoextract python-pillow)
 install_desktop_pkgs "${FM_PKGS2[@]}"
+install_thunar_actions
 
 log "Deploying wallpapers..."
 WALLPAPER_SOURCE_DIR="$PARENT_DIR/resources/Wallpapers"
@@ -98,7 +99,7 @@ section "Minimal Labwc" "Tools"
 TOOLS_PKGS=(imv cliphist wl-clipboard shorin-contrib-git hyprlock breeze-cursors nwg-look adw-gtk-theme pavucontrol satty grim slurp)
 install_desktop_pkgs "${TOOLS_PKGS[@]}"
 # 没有也不影响使用桌面，装不上只警告
-OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git thunar-smart-actions-git)
+OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git)
 install_optional_pkgs "${OPTIONAL_PKGS[@]}"
 
 # --- GTK 主题 ---

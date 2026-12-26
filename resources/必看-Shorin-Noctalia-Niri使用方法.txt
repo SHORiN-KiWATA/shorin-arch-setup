@@ -50,7 +50,7 @@ Mod+Alt+W打开壁纸切换器，切换一次壁纸，此时会自动生成所�
 
 thunar的右键菜单里有一部分操作只在用得上的时候显示，由我自制的插件thunar-smart-actions提供：
 粘贴为链接（Ctrl+Shift+V） 剪贴板里有复制的文件时显示
-粘贴图片（Ctrl+Alt+V） 剪贴板里有图片时显示
+粘贴为图片（Ctrl+Alt+V） 剪贴板里有图片时显示
 在此处打开 VSCode 安装了VSCode时显示
 如果想添加自己的操作，把脚本放进~/.config/Thunar/actions/并给它执行权限即可，写法可以参考里面已有的脚本。
 

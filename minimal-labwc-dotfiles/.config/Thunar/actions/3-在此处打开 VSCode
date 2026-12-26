@@ -1,4 +1,0 @@
-#!/bin/sh
-# Show-On: background folder
-# Needs: code
-exec code "$@"

@@ -61,7 +61,7 @@ pulsemixer：tui音量调整工具
 【文件管理器】
 Thunar 的右键菜单里，有几项操作只在用得上的时候显示。这个功能由我自制的 Thunar 插件 thunar-smart-actions 提供，已经预装。
 粘贴为链接：剪贴板里有复制的文件时显示，快捷键是 ctrl+shift+V
-粘贴图片：剪贴板里有图片时显示，快捷键是 ctrl+alt+V
+粘贴为图片：剪贴板里有图片时显示，快捷键是 ctrl+alt+V
 在此处打开 VSCode：安装了 VSCode 时显示
 如果想添加自己的操作，把脚本放进 ~/.config/Thunar/actions/ 并给它执行权限即可，写法可以看插件的说明：https://github.com/SHORiN-KiWATA/thunar-smart-actions
 
