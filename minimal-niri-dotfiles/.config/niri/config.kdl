@@ -147,6 +147,11 @@ input {
     //focus-follows-mouse max-scroll-amount="50%"
 }
 
+// 关闭中键粘贴（选中即复制的主选区），Ctrl+C / Ctrl+V 不受影响。改动只对之后新开的应用生效
+clipboard {
+    disable-primary
+}
+
 //blur
 //blur {
 	// off

@@ -73,6 +73,12 @@ input {
         // middle-emulation
     }
 }
+
+// 关闭中键粘贴（选中即复制的主选区），Ctrl+C / Ctrl+V 不受影响。改动只对之后新开的应用生效
+clipboard {
+    disable-primary
+}
+
 // 自动启动
 // 把上面设置的语言也告诉D-Bus和systemd，不然由它们启动的窗口（例如选择文件的窗口）还是系统的语言
 spawn-at-startup "dbus-update-activation-environment" "--systemd" "LANG" "LANGUAGE"

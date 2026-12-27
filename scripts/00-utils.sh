@@ -646,6 +646,19 @@ run_hide_desktop_file() {
     echo "图标隐藏完成！"
 }
 
+# Firefox 中键：自动滚动，不粘贴。策略文件不支持 middlemouse 开头的设置，所以写成系统默认值
+configure_firefox_middle_click() {
+    local pref_dir="/etc/firefox/defaults/pref"
+    exe mkdir -p "$pref_dir"
+    cat << 'EOF' > "$pref_dir/shorin-middle-click.js"
+// 中键自动滚动，像 Windows 那样；同时关闭中键粘贴。这里只是默认值，about:config 里改过的以用户的为准
+pref("general.autoScroll", true);
+pref("middlemouse.paste", false);
+EOF
+    exe chmod 755 "/etc/firefox/defaults" "$pref_dir"
+    exe chmod 644 "$pref_dir/shorin-middle-click.js"
+}
+
 # 双显卡且有 NVIDIA 时，让 GTK4 软件用 OpenGL 渲染。
 # GTK4 默认用 Vulkan，并且选枚举到的第一个设备，双显卡笔记本上通常是 NVIDIA：
 # 每次打开 Nautilus 等软件都要先唤醒独显，启动很慢（gitlab.gnome.org/GNOME/gtk/-/issues/6689）。

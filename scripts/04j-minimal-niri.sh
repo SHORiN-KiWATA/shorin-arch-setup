@@ -120,6 +120,7 @@ install_desktop_pkgs "${TOOLS_PKGS[@]}"
 # 没有也不影响使用桌面，装不上只警告
 OPTIONAL_PKGS=(cliphist-tui-git linuxqq-wayland-fix opencode shorin-proton-wrapper-git)
 install_optional_pkgs "${OPTIONAL_PKGS[@]}"
+configure_firefox_middle_click
 
 # --- GTK 主题 ---
 # 用户自己设置过主题时不改。Thunar 的样式用到 adw-gtk3 才有的颜色，在其他主题下侧栏会看不清，所以只给 adw-gtk3 用

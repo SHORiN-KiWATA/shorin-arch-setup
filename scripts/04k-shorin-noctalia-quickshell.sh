@@ -152,6 +152,7 @@ elif grep -q pywalfox "$POL_DIR/policies.json"; then
 else
     warn "$POL_DIR/policies.json already exists, leaving it unchanged. To sync Firefox colors, install the Pywalfox extension in Firefox."
 fi
+configure_firefox_middle_click
 
 
 # --- Desktop Cleanup & Tutorials ---
