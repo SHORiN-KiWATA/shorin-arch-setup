@@ -219,6 +219,11 @@ binds {
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
     Mod+Shift+E hotkey-overlay-title="退出niri Quit niri" { quit; }
 
+    // 动态投屏：录屏或共享屏幕时在窗口里选择“niri Dynamic Cast Target”，之后用这几个键随时切换要共享的内容
+    Mod+Shift+M hotkey-overlay-title="动态投屏：当前显示器 Cast focused monitor" { set-dynamic-cast-monitor; }
+    Mod+Shift+W hotkey-overlay-title="动态投屏：当前窗口 Cast focused window" { set-dynamic-cast-window; }
+    Mod+Shift+C hotkey-overlay-title="动态投屏：清空 Clear cast target" { clear-dynamic-cast-target; }
+
     // 电源菜单
     Mod+Shift+P hotkey-overlay-title="电源菜单 powermenu" {spawn "noctalia" "msg" "panel-toggle" "session";} 
     // 剪贴板

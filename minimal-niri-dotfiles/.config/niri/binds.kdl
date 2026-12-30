@@ -364,4 +364,9 @@ binds {
     Mod+Shift+E hotkey-overlay-title="退出niri Quit niri" { quit; }
     Mod+Alt+P  hotkey-overlay-title="锁屏并挂起 Lock and suspend" { spawn "~/.config/niri/scripts/lock-suspend"; }
 
+    // 动态投屏：录屏或共享屏幕时在窗口里选择“niri Dynamic Cast Target”，之后用这几个键随时切换要共享的内容
+    Mod+Shift+M hotkey-overlay-title="动态投屏：当前显示器 Cast focused monitor" { set-dynamic-cast-monitor; }
+    Mod+Shift+W hotkey-overlay-title="动态投屏：当前窗口 Cast focused window" { set-dynamic-cast-window; }
+    Mod+Shift+C hotkey-overlay-title="动态投屏：清空 Clear cast target" { clear-dynamic-cast-target; }
+
 }
