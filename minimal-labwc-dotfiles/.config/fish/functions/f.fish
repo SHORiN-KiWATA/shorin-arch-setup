@@ -1,4 +1,4 @@
-function f
+function f --description 'Show information about the system with a random anime picture'
     # ==============================================================================
     # 脚本功能说明
     # 1. 结合 Fastfetch，在终端启动时展示随机二次元图片。
@@ -163,7 +163,7 @@ function f
     
     # 根据模式区分缓存目录和锁文件
     set -l CACHE_DIR "$HOME/.cache/fastfetch_waifu"
-    set -l LOCK_FILE "/tmp/fastfetch_waifu.lock"
+    set -l LOCK_FILE "$CACHE_DIR/.lock"
     
     # 定义已使用目录
     set -l USED_DIR "$CACHE_DIR/used"
@@ -177,12 +177,12 @@ function f
     # --zero 和 -d 保证列出来的都是完整路径，名字里有换行、或者有同名目录时也不会删错。
 
     # 抛弃脆弱的 1.1.1.1，使用苹果的全球探针节点，并使用 -I 极限提速
-    function check_network
+    function __f_check_network
         curl -sI --connect-timeout 2 "http://captive.apple.com/hotspot-detect.html" >/dev/null 2>&1
         return $status
     end
     
-    function get_random_url
+    function __f_get_random_url
         set -l TIMEOUT --connect-timeout 5 --max-time 15
 
         # === SFW 正常 API ===
@@ -198,8 +198,8 @@ function f
         return 1
     end
     
-    function download_one_image -V CACHE_DIR
-        set -l URL (get_random_url)
+    function __f_download_one_image -V CACHE_DIR
+        set -l URL (__f_get_random_url)
         if string match -qr "^http" -- "$URL"
             # 使用带时间戳的随机文件名
             set -l FILENAME "waifu_"(date +%s%N)"_"(random)".jpg"
@@ -220,11 +220,11 @@ function f
         end
     end
     
-    function background_job -V CACHE_DIR -V LOCK_FILE -V MIN_TRIGGER_LIMIT -V DOWNLOAD_BATCH_SIZE -V MAX_CACHE_LIMIT
+    function __f_background_job -V CACHE_DIR -V LOCK_FILE -V MIN_TRIGGER_LIMIT -V DOWNLOAD_BATCH_SIZE -V MAX_CACHE_LIMIT
         # 导出函数定义以便在 fish -c 中使用
-        set -l get_random_url_def (functions get_random_url | string collect)
-        set -l download_one_image_def (functions download_one_image | string collect)
-        set -l check_network_def (functions check_network | string collect)
+        set -l get_random_url_def (functions __f_get_random_url | string collect)
+        set -l download_one_image_def (functions __f_download_one_image | string collect)
+        set -l check_network_def (functions __f_check_network | string collect)
         
         fish -c "
             # 忽略终端关闭带来的 SIGHUP 信号
@@ -239,7 +239,7 @@ function f
             flock -n 200 || exit 1
 
             # 网络检查，没网就悄悄退出，不占后台资源
-            if not check_network
+            if not __f_check_network
                 exit 0
             end
             
@@ -251,7 +251,7 @@ function f
             
             if test \$CURRENT_COUNT -lt $MIN_TRIGGER_LIMIT
                 for i in (seq 1 $DOWNLOAD_BATCH_SIZE)
-                    download_one_image
+                    __f_download_one_image
                     sleep 0.5
                 end
             end
@@ -287,7 +287,7 @@ function f
         set SELECTED_IMG "$FILES[$RAND_INDEX]"
         
         # 后台补货
-        background_job >/dev/null 2>&1
+        __f_background_job >/dev/null 2>&1
     else
         # 没库存，先试着下载一张，拿不到就重用看过的旧图
         set -l OLD_FILES $USED_DIR/*.jpg
@@ -298,8 +298,8 @@ function f
             # 输出多语言提示语并增加网络连通性容错
             echo "$MSG_WAIT"
             
-            if check_network
-                download_one_image
+            if __f_check_network
+                __f_download_one_image
             else
                 echo "$MSG_NET_ERR"
             end
@@ -308,12 +308,12 @@ function f
         set FILES $CACHE_DIR/*.jpg
         if test -f "$FILES[1]"
             set SELECTED_IMG "$FILES[1]"
-            background_job >/dev/null 2>&1
+            __f_background_job >/dev/null 2>&1
         else if set -q OLD_FILES[1]
             touch "$CACHE_DIR/.download_failed"
             # 从最久没显示的一半里随机挑，连续几轮不会重复
             set SELECTED_IMG $OLD_FILES[(random 1 (math "ceil($(count $OLD_FILES) / 2)"))]
-            background_job >/dev/null 2>&1
+            __f_background_job >/dev/null 2>&1
         end
     end
     

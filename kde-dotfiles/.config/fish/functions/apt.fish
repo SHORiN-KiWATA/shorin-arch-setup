@@ -9,10 +9,16 @@
 #   - UI Integration: Progressive enhancement with 'shorin' for interactive modes.
 #   - Safe orphan detection and i18n support.
 #   - Highly readable, colorized, and column-aligned help output.
-# Usage: apt {update|upgrade|install [ui]|remove [ui]|search|show|autoremove|clean|help|-h} [pkg...]
+# Usage: apt [-y] {update|upgrade|install [ui]|remove|purge [ui]|search|show|autoremove|clean|help|-h} [pkg...]
 # ==============================================================================
 
 function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
+    # 装了真正的 apt 就用它。
+    if command -q apt
+        command apt $argv
+        return
+    end
+
     # 1. 极简的 Locale 探测
     set -l is_zh 0
     if string match -q -r "^zh_" "$LC_ALL" "$LC_MESSAGES" "$LANG"
@@ -24,6 +30,27 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
     if command -q shorin
         set has_shorin 1
     end
+
+    # apt 的 -y、--yes、--assume-yes 是“不用问”。pacman 的 -y 是只刷新数据库，直接传过去会变成
+    # -Sy，也就是只升级一部分，所以要换掉。-qy 这类连写也一样；-q 对这里没有用，一起去掉。
+    set -l noconfirm
+    set -l rest
+    while set -q argv[1]
+        if test "$argv[1]" = "--"
+            set -a rest $argv
+            break
+        else if contains -- "$argv[1]" --yes --assume-yes
+            set noconfirm --noconfirm
+        else if string match -qr -- '^-[A-Za-z]*y[A-Za-z]*$' "$argv[1]"
+            set noconfirm --noconfirm
+            set -l others (string replace -ar '[yq]' '' -- "$argv[1]")
+            test "$others" = "-"; or set -a rest $others
+        else
+            set -a rest $argv[1]
+        end
+        set -e argv[1]
+    end
+    set argv $rest
 
     set -l action "help"
     set -l exit_code 0
@@ -52,7 +79,7 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
                 if test $has_shorin -eq 1
                     echo "  "$c_cmd"install ui     "$c_rst"  打开交互式界面安装 (依赖: shorin-contrib-git)"
                 end
-                echo "  "$c_cmd"remove         "$c_rst"  彻底卸载软件包、依赖及配置文件 (-Rns)"
+                echo "  "$c_cmd"remove(purge)  "$c_rst"  彻底卸载软件包、依赖及配置文件 (-Rns)"
                 if test $has_shorin -eq 1
                     echo "  "$c_cmd"remove ui      "$c_rst"  打开交互式界面卸载 (依赖: shorin-contrib-git)"
                 end
@@ -61,6 +88,8 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
                 echo "  "$c_cmd"autoremove     "$c_rst"  安全地清理系统中的孤立软件包"
                 echo "  "$c_cmd"clean          "$c_rst"  清理下载缓存 (-Sc)"
                 echo "  "$c_cmd"help, -h       "$c_rst"  显示此帮助信息"
+                echo ""
+                echo "加上 "$c_hl"-y"$c_rst" 就不再询问。"
             else
                 echo "Smart Arch Package Wrapper (Routing: "$c_hl"paru > yay > pacman"$c_rst")"
                 echo "Usage: "$c_hl"apt"$c_rst" <command> [package...]"
@@ -71,7 +100,7 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
                 if test $has_shorin -eq 1
                     echo "  "$c_cmd"install ui     "$c_rst"  Open interactive installation UI (shorin pac)"
                 end
-                echo "  "$c_cmd"remove         "$c_rst"  Remove packages, unneeded dependencies, and configs (-Rns)"
+                echo "  "$c_cmd"remove(purge)  "$c_rst"  Remove packages, unneeded dependencies, and configs (-Rns)"
                 if test $has_shorin -eq 1
                     echo "  "$c_cmd"remove ui      "$c_rst"  Open interactive removal UI (shorin pacr)"
                 end
@@ -80,6 +109,8 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
                 echo "  "$c_cmd"autoremove     "$c_rst"  Remove orphaned packages safely"
                 echo "  "$c_cmd"clean          "$c_rst"  Clean package cache (-Sc)"
                 echo "  "$c_cmd"help, -h       "$c_rst"  Show this help message"
+                echo ""
+                echo "With "$c_hl"-y"$c_rst" nothing is asked."
             end
             return $exit_code
     end
@@ -117,23 +148,23 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
     # 6. 动作映射 (Action Mapping)
     switch $action
         case update upgrade
-            $cmd -Syu
+            $cmd -Syu $noconfirm
         case install
             if test (count $argv) -eq 0; echo $msg_err_pkg; return 1; end
             # 拦截 'install ui'，条件：且只输入了 ui 一个参数，且系统存在 shorin
-            if test "$argv[1]" = "ui" -a (count $argv) -eq 1 -a $has_shorin -eq 1
+            if test "$argv" = "ui"; and test $has_shorin -eq 1
                 shorin pac
                 return 0
             end
-            $cmd -S $argv
-        case remove
+            $cmd -S $noconfirm $argv
+        case remove purge
             if test (count $argv) -eq 0; echo $msg_err_pkg; return 1; end
             # 拦截 'remove ui'
-            if test "$argv[1]" = "ui" -a (count $argv) -eq 1 -a $has_shorin -eq 1
+            if test "$argv" = "ui"; and test $has_shorin -eq 1
                 shorin pacr
                 return 0
             end
-            $cmd -Rns $argv
+            $cmd -Rns $noconfirm $argv
         case search
             if test (count $argv) -eq 0; echo $msg_err_search; return 1; end
             $pkg_mgr -Ss $argv
@@ -148,7 +179,7 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
                 else
                     echo "Found "(count $orphans)" orphaned package(s). Removing via $pkg_mgr..."
                 end
-                $cmd -Rns $orphans
+                $cmd -Rns $noconfirm $orphans
             else
                 if test $is_zh -eq 1
                     echo "系统很干净，没有需要清理的孤立软件包。"
@@ -157,7 +188,7 @@ function apt -d "Smart wrapper routing apt commands to paru/yay/pacman"
                 end
             end
         case clean
-            $cmd -Sc
+            $cmd -Sc $noconfirm
         case '*'
             if test $is_zh -eq 1
                 echo "错误：不支持的 apt 命令映射: $action"
