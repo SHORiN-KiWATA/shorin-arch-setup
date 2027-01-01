@@ -128,7 +128,7 @@ TUI 即基于终端的用户交互程序。
 
 <https://github.com/Shorin-Linux/jieqiao>
 
-此功能由 `jieqiao-git` AUR 包提供。双击 `.exe` 文件会自动用「运行 Windows 程序」打开，会自动使用 WE-Proton 在 `~/.proton` 目录初始化运行环境。
+此功能由 `jieqiao-bin` AUR 包提供。双击 `.exe` 文件会自动用「运行 Windows 程序」打开，会自动使用 WE-Proton 在 `~/.proton` 目录初始化运行环境。
 
 如果用「设置 Windows 程序运行环境」打开的话可以进行各种自定义设置，如运行器、MangoHud 屏显（帧数、硬件占用之类的）、GameScope（如果遇到窗口异常、交互异常的话可以尝试用 GameScope 打开）等。
 

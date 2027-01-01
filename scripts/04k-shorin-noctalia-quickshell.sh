@@ -92,7 +92,7 @@ install_desktop_pkgs xdg-terminal-exec fish starship zoxide eza bat yazi cava im
     ttf-googlesanscode-nerd ttf-maplemono-nf-cn jq imagemagick slurp gpu-screen-recorder shorin-screenrec-menu-git \
     shorin-contrib-git
 # timg 是终端图片预览，nwg-look 设置 GTK 外观，wf-recorder 和 wl-screenrec-git 是录屏菜单的备用后端
-install_optional_pkgs jieqiao-git litemiyu-bin opencode linuxqq-wayland-fix \
+install_optional_pkgs jieqiao-bin litemiyu-bin opencode linuxqq-wayland-fix \
     timg nwg-look wf-recorder wl-screenrec-git
 
 # shorin-contrib

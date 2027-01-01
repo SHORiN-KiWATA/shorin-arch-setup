@@ -359,7 +359,7 @@ fi
 log "Installing shell tools..."
 SHELL_TOOLS_PKGS="starship eza fish zoxide yazi jq imagemagick shorin-contrib-git bat"
 install_desktop_pkgs $SHELL_TOOLS_PKGS
-install_optional_pkgs timg jieqiao-git litemiyu-bin
+install_optional_pkgs timg jieqiao-bin litemiyu-bin
 
 as_user shorin link
 if command -v litemiyu &>/dev/null; then
