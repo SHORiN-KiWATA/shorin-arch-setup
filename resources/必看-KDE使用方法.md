@@ -126,13 +126,13 @@ TUI 即基于终端的用户交互程序。
 
 ## 运行 Windows 软件
 
-<https://github.com/SHORiN-KiWATA/proton-wrapper>
+<https://github.com/Shorin-Linux/jieqiao>
 
-此功能由 `shorin-proton-wrapper-git` AUR 包提供。双击 `.exe` 文件会自动用「运行 Windows 软件」打开，会自动使用 DW-Proton 在 `~/.proton` 目录初始化运行环境。
+此功能由 `jieqiao-git` AUR 包提供。双击 `.exe` 文件会自动用「运行 Windows 程序」打开，会自动使用 WE-Proton 在 `~/.proton` 目录初始化运行环境。
 
-如果用「设置 Windows 软件运行环境」打开的话可以进行各种自定义设置，如运行器、MangoHud 屏显（帧数、硬件占用之类的）、GameScope（如果遇到窗口异常、交互异常的话可以尝试用 GameScope 打开）等。
+如果用「设置 Windows 程序运行环境」打开的话可以进行各种自定义设置，如运行器、MangoHud 屏显（帧数、硬件占用之类的）、GameScope（如果遇到窗口异常、交互异常的话可以尝试用 GameScope 打开）等。
 
-如果 DW-Proton 无法运行软件，可以试试用 GE-Proton；如果连 GE-Proton 也不行，别的大概率也不行，建议从环境变量、运行参数入手解决问题，或者尝试兼容层以外的运行方案。
+如果 WE-Proton 无法运行软件，可以试试用 GE-Proton；如果连 GE-Proton 也不行，别的大概率也不行，建议从环境变量、运行参数入手解决问题，或者尝试兼容层以外的运行方案。
 
 ## 如果不想要了或者安装失败了可以回档
 
