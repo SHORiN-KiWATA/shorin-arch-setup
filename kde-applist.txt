@@ -14,4 +14,4 @@ kwin-effects-geometry-change              # KWin animation for window resizing/g
 shorin-contrib-git                        # shorin utils
 jieqiao-bin                               # run Windows programs with Proton
 ttf-maplemono-nf-cn                       # Maple Mono NF CN font (中文等宽)
-litemiyu-bin				  # Ai agent
+mi-agent-bin				  # Ai agent

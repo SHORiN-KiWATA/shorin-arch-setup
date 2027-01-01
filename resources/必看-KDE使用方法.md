@@ -30,7 +30,7 @@ LiteMiyu 是我做的 AI 助手，已集成进终端，终端打字直接无缝�
 litemiyu shellhook uninstall --shell fish
 
 # 然后删除包
-yay -Rns litemiyu-bin
+yay -Rns mi-agent-bin
 ```
 
 ## 重要按键

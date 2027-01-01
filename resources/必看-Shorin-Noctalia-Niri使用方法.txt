@@ -89,7 +89,7 @@ litemiyu shellhook uninstall --shell fish
 
 # 然后删除包
 
-yay -Rns litemiyu-bin
+yay -Rns mi-agent-bin
 ```
 【opencode】
 这是另一个AI助手，准确地说是 Coding Agent，用来进行高度复杂任务，默认打开按键是Mod+alt+O (大写字母O)，或者终端运行 opencode 命令。想卸载的话可以运行 `yay -Rns opencode`。
