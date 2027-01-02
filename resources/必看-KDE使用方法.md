@@ -10,24 +10,26 @@
 
 ## AI 助手
 
-### LiteMiyu
+### mi
 
-<https://github.com/miyu-agent/litemiyu>
+<https://github.com/miyu-agent/mi>
 
-LiteMiyu 是我做的 AI 助手，已集成进终端，终端打字直接无缝对话。LiteMiyu 不自带模型，第一次使用要先配置一家供应商，推荐使用 [Deepseek 的 API服务](https://platform.deepseek.com/usage)，如果想要白嫖 AI 额度可以看[这篇文章](https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/%E6%B4%BB%E7%94%A8AI.md#%E5%93%AA%E9%87%8C%E6%9C%89%E4%BE%BF%E5%AE%9C%E5%A5%BD%E7%94%A8%E7%9A%84-ai)  。
+mi 是我做的 AI 助手，已集成进终端，终端打字直接无缝对话。mi 不自带模型，第一次使用要先配置一家供应商，推荐使用 [Deepseek 的 API服务](https://platform.deepseek.com/usage)，如果想要白嫖 AI 额度可以看[这篇文章](https://github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide/blob/main/wiki/%E6%B4%BB%E7%94%A8AI.md#%E5%93%AA%E9%87%8C%E6%9C%89%E4%BE%BF%E5%AE%9C%E5%A5%BD%E7%94%A8%E7%9A%84-ai)  。
 
-- 运行 `litemiyu` 进入全屏的 TUI
-- 运行 `litemiyu config` 进行自定义配置，支持自定义提示词、供应商、模型
+- 运行 `mi` 进入全屏的 TUI
+- 运行 `mi config` 进行自定义配置，支持自定义提示词、供应商、模型
+
+> 如果你以前用过 LiteMiyu（mi 以前的名字），可以运行 `curl -fsSL https://shorin.xyz/misetup | sh`，它会更新到 mi，并迁移原来的配置和会话。
 
 如果有查找文件、安装软件、系统异常、查询系统信息之类的需求，可以直接询问这个 AI 助手，例如「我的快捷键配置文件在哪里？」「我要怎么安装软件」「帮我安装 steam」「我的 steam 没法用输入法」，其他问题当然也可以。
 
 #### 卸载
 
-想移除 LiteMiyu 的话运行下面的命令：
+想移除 mi 的话运行下面的命令：
 
 ```bash
 # 先移除和终端的集成
-litemiyu shellhook uninstall --shell fish
+mi shellhook uninstall --shell fish
 
 # 然后删除包
 yay -Rns mi-agent-bin

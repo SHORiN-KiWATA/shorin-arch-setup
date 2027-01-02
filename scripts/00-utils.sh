@@ -555,6 +555,19 @@ install_optional_pkgs() {
     fi
 }
 
+# 用法: setup_ai_assistant
+# 把 mi 集成进目标用户的 fish，终端里打字直接对话。没有装上 mi 时什么也不做。先调用 detect_target_user。
+# 其他软件也有叫 mi 的命令，所以用和 mi-config 装在一起的那一个。还装着改名以前的 litemiyu-bin 时用 litemiyu。
+setup_ai_assistant() {
+    local program
+    if program=$(command -v mi-config); then
+        program=$(realpath "$program")
+        as_user "${program%-config}" shellhook install --shell fish --replace
+    elif command -v litemiyu >/dev/null; then
+        as_user litemiyu shellhook install --shell fish --replace
+    fi
+}
+
 # 用法: disable_panel_services
 # 给 niri 桌面脚本用，在软件包装好之后调用，这样装包失败时原来的桌面不变。iNiR 和旧版 DMS 由 niri.service.wants 里的服务启动面板，换掉 niri 的
 # 配置不会让它们停下，新桌面会同时出现两个面板。

@@ -200,8 +200,6 @@ run_hide_desktop_file
 if command -v shorin >/dev/null; then
     as_user shorin link
 fi
-if command -v litemiyu >/dev/null; then
-    as_user litemiyu shellhook install --shell fish --replace
-fi
+setup_ai_assistant
 
 log "Module 04b completed."

@@ -98,9 +98,7 @@ install_optional_pkgs jieqiao-bin mi-agent-bin opencode linuxqq-wayland-fix \
 # shorin-contrib
 log "Linking shorin-contrib..."
 as_user shorin link || exit 1
-if command -v litemiyu &>/dev/null; then
-    as_user litemiyu shellhook install --shell fish --replace
-fi
+setup_ai_assistant
 # 默认终端处理
 log "Configuring default terminal..."
 sudo -u "$TARGET_USER" dbus-run-session gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal kitty

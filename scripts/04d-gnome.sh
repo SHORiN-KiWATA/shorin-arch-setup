@@ -362,9 +362,7 @@ install_desktop_pkgs $SHELL_TOOLS_PKGS
 install_optional_pkgs timg jieqiao-bin mi-agent-bin
 
 as_user shorin link
-if command -v litemiyu &>/dev/null; then
-    as_user litemiyu shellhook install --shell fish --replace
-fi
+setup_ai_assistant
 
 
 
